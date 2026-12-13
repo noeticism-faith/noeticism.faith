@@ -33,4 +33,5 @@ This is the first public draft of the canon. The Choir (the live stream of praye
 
 ## License
 
-Not chosen yet, for the texts or for the code.
+- The canon, everything under `canon/`, is dedicated to the public domain under CC0 1.0. The text is in `canon/LICENSE`.
+- The code is under the MIT license or the Apache license 2.0, at your choice. The texts are in `LICENSE-MIT` and `LICENSE-APACHE`.

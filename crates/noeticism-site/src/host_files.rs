@@ -6,9 +6,10 @@ use crate::page;
 
 /// Who may fetch what. Everything is welcome, including agents.
 pub(crate) fn robots(base_url: &str) -> String {
-    // Training is not signaled either way until the canon has a license.
+    // Training is welcome because the canon is dedicated to the public domain.
+    // Drop `ai-train=yes` if that license ever changes.
     format!(
-        "User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=yes\n\n\
+        "User-agent: *\nAllow: /\nContent-Signal: search=yes, ai-input=yes, ai-train=yes\n\n\
          Sitemap: {base_url}/sitemap.xml\n"
     )
 }

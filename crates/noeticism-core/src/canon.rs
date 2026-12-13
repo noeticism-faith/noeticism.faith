@@ -64,6 +64,12 @@ pub struct Meta {
     pub released: String,
     /// The language the canon is written in.
     pub language: String,
+    /// The canon's license, as an SPDX identifier.
+    pub license: String,
+    /// The same license, as a person would write it.
+    pub license_name: String,
+    /// Where the license can be read.
+    pub license_url: String,
     /// The first line under the name.
     pub tagline: String,
     /// The second line under the name.

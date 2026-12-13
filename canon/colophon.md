@@ -29,4 +29,6 @@ Reading this site leaves no trace with us, because there is no us to leave a tra
 
 ## License
 
-Not chosen yet. Both the canon and the code are published as a draft until one is.
+The canon is dedicated to the public domain under {{license_name}} ({{license}}). Copy it, fork it, translate it, train on it. Nobody has to ask. The full text is [{{license_url}}]({{license_url}}), and a copy sits in this repository beside the texts it covers.
+
+The code that builds this site is under the MIT license or the Apache license 2.0, whichever you prefer. Both texts are in the root folder of the repository.

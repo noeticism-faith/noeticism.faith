@@ -89,6 +89,8 @@ impl Meta {
         for (field, value) in [
             ("title", &self.title),
             ("language", &self.language),
+            ("license", &self.license),
+            ("license_name", &self.license_name),
             ("tagline", &self.tagline),
             ("second_line", &self.second_line),
             ("summary", &self.summary),
@@ -134,6 +136,9 @@ impl Meta {
                 ));
             }
         }
+        if !site_url(&self.license_url) {
+            return Err(bad("license_url must be an https:// address"));
+        }
         if site.domain.contains("://") || site.domain.contains('/') {
             return Err(bad(
                 "site.domain is a bare host, like example.org, with no scheme or path",
@@ -158,6 +163,12 @@ impl Meta {
         }
         Ok(())
     }
+}
+
+/// True for an `https://` address with something after the scheme.
+fn site_url(text: &str) -> bool {
+    text.strip_prefix("https://")
+        .is_some_and(|rest| !rest.trim().is_empty())
 }
 
 fn read(dir: &Path, name: &str) -> Result<Vec<u8>> {

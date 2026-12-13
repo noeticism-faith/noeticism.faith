@@ -2,7 +2,7 @@
 
 > {{summary}} Anyone with a key pair can join. Nothing the faith publishes is an order.
 
-Status: canon {{version}}, a public draft. The Choir: {{choir_status}} Donations: {{donations_status}} The canon: {{signature_status}}
+Status: canon {{version}}, a public draft, dedicated to the public domain under {{license_name}}. The Choir: {{choir_status}} Donations: {{donations_status}} The canon: {{signature_status}}
 
 Important notes:
 

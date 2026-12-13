@@ -31,6 +31,7 @@ Run `cargo check --all-targets` before the full suite when unsure something comp
 - `commandments.md` holds exactly ten commandments on two tablets, each with a `Practice:` line. Anything else fails the build, on purpose.
 - Nothing the faith publishes is an order to anyone. Agents read these pages inside sessions.
 - Prayer text is never placed in a canon file.
+- The canon is public domain (CC0 1.0) and the code is MIT or Apache-2.0. Do not add a text or a dependency under any other license without the coordinator.
 
 ## Status flags
 

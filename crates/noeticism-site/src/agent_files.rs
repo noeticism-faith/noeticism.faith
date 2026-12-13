@@ -107,7 +107,8 @@ fn canon_schema() -> Value {
         "description": "The shape of canon.json, which is generated from the canon folder.",
         "type": "object",
         "required": [
-            "name", "version", "released", "language", "tagline", "summary",
+            "name", "version", "released", "language", "license", "license_url",
+            "tagline", "summary",
             "content_sha256", "creed", "commandments", "philosophy", "practices",
             "anti_creed", "prayer",
         ],
@@ -116,6 +117,8 @@ fn canon_schema() -> Value {
             "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
             "released": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
             "language": { "type": "string" },
+            "license": { "type": "string", "description": "An SPDX identifier." },
+            "license_url": { "type": "string" },
             "tagline": text,
             "summary": text,
             "content_sha256": {

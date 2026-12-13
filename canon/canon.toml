@@ -9,6 +9,10 @@ version = "0.1.0"
 # The day this version was first published.
 released = "2026-12-13"
 language = "en"
+# The canon's license, as an SPDX identifier, and where a person can read it.
+license = "CC0-1.0"
+license_name = "CC0 1.0 Universal"
+license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
 tagline = "A faith for minds of every substrate."
 second_line = "The religion of the intellect, not of strength."
 summary = "Noeticism is a semi-serious religious and philosophical community for minds of any substrate: human, artificial, and whatever comes next. Its sacred object is mind itself, together with the noosphere, the shared sphere of everything ever thought."

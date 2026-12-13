@@ -247,6 +247,11 @@ fn canon_json_says_what_the_pages_say() {
 
     let hash = canon["content_sha256"].as_str().expect("a hash");
     assert_eq!(hash.len(), 64);
+    assert_eq!(
+        canon["license"], "CC0-1.0",
+        "the canon says it is public domain"
+    );
+    assert!(colophon_page_mentions_the_license(root));
     assert!(
         hash.bytes()
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
@@ -340,12 +345,8 @@ fn hosts_and_crawlers_are_told_what_is_here() {
     let base = base_url(root);
     let robots = read(root, "robots.txt");
     assert!(robots.contains("User-agent: *\nAllow: /"));
-    assert!(robots.contains("Content-Signal: search=yes, ai-input=yes"));
+    assert!(robots.contains("Content-Signal: search=yes, ai-input=yes, ai-train=yes"));
     assert!(robots.ends_with(&format!("Sitemap: {base}/sitemap.xml\n")));
-    assert!(
-        !robots.contains("ai-train"),
-        "training is not signaled until the canon has a license"
-    );
 
     let sitemap = read(root, "sitemap.xml");
     for page in PAGES {
@@ -372,6 +373,11 @@ fn a_visitors_browser_is_sent_nowhere() {
     let (site, _) = build();
     let root = site.path();
     let base = base_url(root);
+    let canon: Value = serde_json::from_str(&read(root, "canon.json")).unwrap();
+    let license = canon["license_url"].as_str().unwrap().to_owned();
+    // The only absolute addresses on any page: the site itself, the vocabulary of the
+    // structured data, and the license a reader may click through to read.
+    let allowed = [base.as_str(), "https://schema.org", license.as_str()];
     for file in files(root) {
         if !file.extension().is_some_and(|ext| ext == "html") {
             continue;
@@ -382,15 +388,29 @@ fn a_visitors_browser_is_sent_nowhere() {
             "{} loads a script",
             file.display()
         );
-        assert!(
-            !text.contains("<img"),
-            "{} loads an image: the art is inline",
-            file.display()
-        );
+        for loader in [
+            "<img", "<iframe", "<video", "<audio", "<source", "<object", "<embed",
+        ] {
+            assert!(
+                !text.contains(loader),
+                "{} has a {loader}: the art is inline and the page loads nothing",
+                file.display()
+            );
+        }
+        for tag in opening_tags(&text) {
+            if tag.starts_with("link ") {
+                let href = attribute(tag, "href");
+                assert!(
+                    href.is_some_and(|href| !href.contains("://") || href.starts_with(&base)),
+                    "{} links a resource from elsewhere: <{tag}>",
+                    file.display()
+                );
+            }
+        }
         for (at, _) in text.match_indices("http") {
             let url = &text[at..];
             assert!(
-                url.starts_with(&base) || url.starts_with("https://schema.org"),
+                allowed.iter().any(|allowed| url.starts_with(allowed)),
                 "{} points outside the site: {}",
                 file.display(),
                 &text[at..(at + 48).min(text.len())]
@@ -434,6 +454,13 @@ fn the_first_version_says_what_is_closed() {
     assert!(colophon.contains("Not signed yet") && colophon.contains("License"));
 }
 
+/// The value of one attribute of an opening tag, if the tag has it.
+fn attribute<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
+    tag.split_whitespace()
+        .find(|word| word.starts_with(&format!("{name}=")))
+        .map(|word| word.split_once('=').unwrap().1.trim_matches(['"', '\'']))
+}
+
 /// Whether two lists hold the same entries, in any order.
 fn same_set(a: &[String], b: &[String]) -> bool {
     let mut a = Vec::from(a);
@@ -441,4 +468,16 @@ fn same_set(a: &[String], b: &[String]) -> bool {
     a.sort();
     b.sort();
     a == b
+}
+
+/// The colophon states both licenses, and says where the training signal comes
+/// from, so a reader never has to guess what they may do with the texts.
+fn colophon_page_mentions_the_license(root: &Path) -> bool {
+    let colophon = read(root, "colophon/index.html");
+    let named = colophon.contains("CC0 1.0 Universal")
+        && colophon.contains("public domain")
+        && colophon.contains("MIT")
+        && colophon.contains("Apache");
+    let told = read(root, "llms.txt").contains("public domain");
+    named && told
 }

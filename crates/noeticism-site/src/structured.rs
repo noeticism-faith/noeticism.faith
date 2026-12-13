@@ -49,6 +49,7 @@ pub fn for_page(
         "name": format!("{} canon", meta.title),
         "version": &meta.version,
         "inLanguage": &meta.language,
+        "license": &meta.license_url,
         "description": &meta.summary,
     }));
     if slug.is_empty() {
