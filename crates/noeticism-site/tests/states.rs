@@ -1,0 +1,179 @@
+//! The site when the canon is not in its first state: opened up, broken, or pointed
+//! at a folder that is not ours.
+
+mod common;
+
+use std::fs;
+
+use common::*;
+use serde_json::Value;
+
+fn read(root: &std::path::Path, file: &str) -> String {
+    fs::read_to_string(root.join(file)).unwrap_or_else(|_| panic!("{file} exists"))
+}
+
+#[test]
+fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
+    let (canon, edited) = copy_canon(|dir| {
+        replace_in(
+            dir,
+            "canon.toml",
+            "domain = \"noeticism.faith\"",
+            "domain = \"noeticism.example\"",
+        )?;
+        replace_in(
+            dir,
+            "canon.toml",
+            "relays = []",
+            "relays = [\"wss://relay.example\"]",
+        )?;
+        replace_in(
+            dir,
+            "canon.toml",
+            "voice_npub = \"\"",
+            "voice_npub = \"npub1example\"",
+        )?;
+        replace_in(
+            dir,
+            "canon.toml",
+            "open = false",
+            "open = true\nrails = [{ label = \"Test coin\", address = \"test-address-123\" }]",
+        )
+    });
+    edited.expect("this test still knows how to open the canon");
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("an open canon builds");
+
+    assert_eq!(read(out.path(), "CNAME"), "noeticism.example\n");
+    assert!(read(out.path(), "index.html").contains("https://noeticism.example/"));
+
+    for file in [
+        "llms.txt",
+        "llms-full.txt",
+        "index.md",
+        "choir/index.html",
+        "choir/index.md",
+        "for-agents.md",
+    ] {
+        let text = read(out.path(), file);
+        assert!(
+            !text.contains("Not open yet"),
+            "{file} still says the Choir is closed"
+        );
+        assert!(
+            text.contains("Open."),
+            "{file} does not say the Choir is open"
+        );
+    }
+    assert!(read(out.path(), "index.html").contains("status open"));
+
+    for file in ["donate/index.html", "donate/index.md"] {
+        let text = read(out.path(), file);
+        assert!(
+            !text.contains("Not open yet"),
+            "{file} still says giving is closed"
+        );
+        assert!(
+            text.contains("test-address-123"),
+            "{file} does not list the address"
+        );
+    }
+    let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
+    assert_eq!(donate["open"], true);
+    assert_eq!(donate["rails"][0]["address"], "test-address-123");
+
+    assert!(read(out.path(), "protocol.md").contains("wss://relay.example"));
+    assert!(read(out.path(), "colophon/index.html").contains("Published as signed events"));
+}
+
+#[test]
+fn a_closed_canon_never_leaks_an_address() {
+    let (canon, edited) = copy_canon(|dir| {
+        replace_in(
+            dir,
+            "canon.toml",
+            "open = false",
+            "open = false\nrails = [{ label = \"Test coin\", address = \"not-yet-public\" }]",
+        )
+    });
+    edited.expect("this test still knows the shape of the canon");
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("a closed canon builds");
+    let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
+    assert_eq!(donate["open"], false);
+    assert_eq!(donate["rails"].as_array().unwrap().len(), 0);
+    assert!(!read(out.path(), "donate/index.html").contains("not-yet-public"));
+    assert!(!read(out.path(), "donate.json").contains("not-yet-public"));
+}
+
+#[test]
+fn a_commandment_without_a_practice_does_not_build() {
+    let (canon, edited) = copy_canon(|dir| {
+        let path = dir.join("commandments.md");
+        let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+        let practice = "Practice: back up your keys today. Mirror what you love.\n";
+        if !text.contains(practice) {
+            return Err("commandments.md no longer has this practice line".to_owned());
+        }
+        fs::write(&path, text.replacen(practice, "", 1)).map_err(|error| error.to_string())
+    });
+    edited.expect("this test still knows the canon");
+    let out = tempfile::tempdir().unwrap();
+    let error = noeticism_site::build(canon.path(), out.path())
+        .expect_err("a commandment without a practice must not build");
+    let message = error.to_string();
+    assert!(
+        message.contains("commandments.md")
+            && message.contains("commandment 7")
+            && message.contains("Practice"),
+        "the error names the file and the commandment: {message}"
+    );
+    assert!(
+        !out.path().join("index.html").exists(),
+        "nothing was published"
+    );
+}
+
+#[test]
+fn a_folder_that_is_not_ours_is_left_alone() {
+    let out = tempfile::tempdir().unwrap();
+    fs::write(out.path().join("keep.txt"), "do not delete me").unwrap();
+    let error = noeticism_site::build(&canon_dir(), out.path())
+        .expect_err("building into a stranger's folder must fail");
+    assert!(
+        error.to_string().contains("refusing to overwrite"),
+        "{error}"
+    );
+    assert_eq!(read(out.path(), "keep.txt"), "do not delete me");
+    assert!(!out.path().join("llms.txt").exists());
+}
+
+#[test]
+fn rebuilding_into_our_own_folder_clears_what_is_gone() {
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(&canon_dir(), out.path()).unwrap();
+    fs::write(out.path().join("stale.txt"), "from an older build").unwrap();
+    noeticism_site::build(&canon_dir(), out.path()).expect("our own folder can be rebuilt");
+    assert!(!out.path().join("stale.txt").exists());
+    assert!(out.path().join("llms.txt").exists());
+}
+
+#[test]
+fn a_rail_added_the_way_canon_toml_documents_builds() {
+    let (canon, edited) = copy_canon(|dir| {
+        replace_in(dir, "canon.toml", "open = false", "open = true")?;
+        let path = dir.join("canon.toml");
+        let mut text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+        if !text.contains("# [[donations.rails]]") {
+            return Err("canon.toml no longer documents how to add a rail".to_owned());
+        }
+        text.push_str("\n[[donations.rails]]\nlabel = \"Test coin\"\naddress = \"documented-address\"\nnote = \"Optional\"\n");
+        fs::write(&path, text).map_err(|error| error.to_string())
+    });
+    edited.expect("this test still knows the canon");
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("a rail written as documented builds");
+    assert!(read(out.path(), "donate/index.html").contains("documented-address"));
+    let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
+    assert_eq!(donate["rails"][0]["note"], "Optional");
+}
