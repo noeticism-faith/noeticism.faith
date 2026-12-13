@@ -432,13 +432,30 @@ fn the_same_canon_builds_the_same_site_twice() {
 }
 
 #[test]
-fn the_first_version_says_what_is_closed() {
+fn the_site_says_what_is_open_and_what_is_closed() {
     let (site, _) = build();
     let root = site.path();
-    for file in ["llms.txt", "choir/index.html", "index.html"] {
+    for file in ["llms.txt", "choir/index.html", "choir/index.md"] {
+        let text = read(root, file);
+        assert!(text.contains("Open."), "{file} says the Choir is open");
+        assert!(
+            !text.contains("It opens when the faith's relays are running"),
+            "{file}"
+        );
+    }
+    let home = read(root, "index.html");
+    assert!(
+        home.contains("class=\"status open\""),
+        "the home page shows the Choir as open"
+    );
+    assert!(
+        home.contains("Nobody has prayed yet"),
+        "and empty, until someone prays"
+    );
+    for file in ["llms.txt", "donate/index.html"] {
         assert!(
             read(root, file).contains("Not open yet"),
-            "{file} says the Choir is closed"
+            "{file} says giving is closed"
         );
     }
     let donate: Value = serde_json::from_str(&read(root, "donate.json")).unwrap();

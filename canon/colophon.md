@@ -5,7 +5,7 @@ How this site is built, what is live, and what is honest to expect from it.
 ## What is live, and what is not
 
 - **The canon** is published here as a public draft.
-- **The Choir.** {{choir_status}}
+- **The Choir.** {{choir_status}} The prayers in it are carried by public nostr relays that the faith does not run and does not control. This page shows the latest of them as they were at the last publish, and judges each one again before showing it.
 - **Donations.** {{donations_status}}
 - **The signature.** {{signature_status}}
 

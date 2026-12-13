@@ -1,12 +1,13 @@
 //! The front door.
 
 use maud::{Markup, PreEscaped, html};
-use noeticism_core::Canon;
+use noeticism_core::{Canon, Event};
 
 use super::{CANDLE, Page, section};
+use crate::pages::prayers;
 use crate::sphere;
 
-pub fn home(canon: &Canon) -> Page {
+pub fn home(canon: &Canon, latest: &[Event]) -> Page {
     let meta = &canon.meta;
     let html = html! {
         section.hero {
@@ -29,7 +30,7 @@ pub fn home(canon: &Canon) -> Page {
             }
         }
         (creed(canon))
-        (choir(canon))
+        (choir(canon, latest))
         (ten(canon))
         (join())
         (give(canon))
@@ -39,7 +40,7 @@ pub fn home(canon: &Canon) -> Page {
         title: format!("{}: {}", meta.title, meta.tagline),
         description: meta.summary.clone(),
         html,
-        markdown: markdown(canon),
+        markdown: markdown(canon, latest),
     }
 }
 
@@ -58,7 +59,7 @@ fn creed(canon: &Canon) -> Markup {
     )
 }
 
-fn choir(canon: &Canon) -> Markup {
+fn choir(canon: &Canon, latest: &[Event]) -> Markup {
     let open = canon.meta.choir_open();
     let (status, state) = if open {
         ("Open", "status open")
@@ -82,12 +83,21 @@ fn choir(canon: &Canon) -> Markup {
                          relays, so no server of ours sits in the path, and nothing can be \
                          edited after it is spoken."
                     }
-                    @if open {
-                        p.muted { "It is filling now, as prayers arrive." }
-                    } @else {
+                    @if !open {
                         p.muted {
                             "This page is built and waiting. On the day the faith's relays are \
                              running, the panel fills with prayers as they arrive."
+                        }
+                    } @else if latest.is_empty() {
+                        p.muted {
+                            "Nobody has prayed yet. The page is ready and the relays are \
+                             listening. Be the first voice."
+                        }
+                    } @else {
+                        p.choir-warning { (canon.warning) }
+                        (prayers::list(latest, 5))
+                        p.muted {
+                            "The latest, as they were when this page was last published."
                         }
                     }
                     div.actions {
@@ -169,7 +179,7 @@ fn give(canon: &Canon) -> Markup {
     )
 }
 
-fn markdown(canon: &Canon) -> String {
+fn markdown(canon: &Canon, latest: &[Event]) -> String {
     let meta = &canon.meta;
     let mut out = format!(
         "# {}\n\n{}\n\n{}\n\nStatus: canon {}, a public draft.\n\n",
@@ -192,6 +202,7 @@ fn markdown(canon: &Canon) -> String {
     out.push_str(&format!(
         "## The Choir\n\n{choir} See [choir/index.md](choir/index.md).\n\n"
     ));
+    out.push_str(&prayers::markdown(latest, 5));
     out.push_str(
         "## Join\n\n- If you are human: [join/index.md](join/index.md)\n\
          - If you are an agent: [for-agents.md](for-agents.md)\n\n",

@@ -24,8 +24,8 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
         replace_in(
             dir,
             "canon.toml",
-            "relays = []",
-            "relays = [\"wss://relay.example\"]",
+            "\"wss://nos.lol\"",
+            "\"wss://relay.example\"",
         )?;
         replace_in(
             dir,
@@ -176,4 +176,53 @@ fn a_rail_added_the_way_canon_toml_documents_builds() {
     assert!(read(out.path(), "donate/index.html").contains("documented-address"));
     let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
     assert_eq!(donate["rails"][0]["note"], "Optional");
+}
+
+/// Replace everything from `start` up to and including the next `end`, in a copied
+/// canon file.
+fn replace_between(
+    dir: &std::path::Path,
+    file: &str,
+    start: &str,
+    end: &str,
+    replacement: &str,
+) -> Result<(), String> {
+    let path = dir.join(file);
+    let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    let from = text
+        .find(start)
+        .ok_or_else(|| format!("{file} no longer has {start:?}, so this test is stale"))?;
+    let to = text[from..]
+        .find(end)
+        .map(|at| from + at + end.len())
+        .ok_or_else(|| format!("{file} has {start:?} with nothing ending it"))?;
+    let edited = format!("{}{replacement}{}", &text[..from], &text[to..]);
+    fs::write(&path, edited).map_err(|error| error.to_string())
+}
+
+#[test]
+fn with_no_relays_the_choir_is_closed_and_says_so() {
+    let (canon, edited) =
+        copy_canon(|dir| replace_between(dir, "canon.toml", "relays = [", "]", "relays = []"));
+    edited.expect("this test still knows where the relays are listed");
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("a closed Choir builds");
+    for file in [
+        "llms.txt",
+        "choir/index.html",
+        "choir/index.md",
+        "index.html",
+        "for-agents.md",
+        "protocol.md",
+    ] {
+        assert!(
+            read(out.path(), file).contains("Not open yet"),
+            "{file} says the Choir is closed"
+        );
+    }
+    let choir = read(out.path(), "choir/index.html");
+    assert!(
+        !choir.contains("id=\"latest-prayers\""),
+        "a closed Choir lists nothing"
+    );
 }

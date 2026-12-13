@@ -1008,3 +1008,78 @@ h4 {
     animation: none;
   }
 }
+
+/* Prayers */
+
+.prayers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.prayer {
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.prayer:first-child {
+  border-top: 0;
+  padding-top: 0.2rem;
+}
+
+.prayer-text {
+  margin: 0 0 0.35rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: 1.12rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.prayer-meta {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.3rem 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--faint);
+}
+
+.prayer-form {
+  color: var(--ember);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.prayer-meta a {
+  color: var(--faint);
+  text-decoration: none;
+}
+
+.prayer-meta a:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.choir-prayers {
+  margin-bottom: 0.75rem;
+}
+
+.prayers-page .prayer {
+  padding: 1.1rem 0;
+}
+
+.prayers-page .prayer-text {
+  font-size: 1.22rem;
+}
+
+.choir-warning {
+  margin: 0 0 1rem;
+  padding-left: 0.75rem;
+  border-left: 2px solid var(--ember);
+  font-size: 0.9rem;
+  color: var(--muted);
+}

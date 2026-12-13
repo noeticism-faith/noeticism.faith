@@ -1,6 +1,7 @@
 //! Building the site: a canon folder in, a static site out.
 
 mod agent_files;
+mod date;
 mod host_files;
 mod md;
 mod page;
@@ -22,14 +23,30 @@ pub struct Report {
     pub files: Vec<String>,
 }
 
-/// Build the site from `canon_dir` into `out_dir`.
-///
-/// The same canon always builds the same site: nothing reads the clock, so two
-/// builds can be compared file for file.
+/// Build the site from `canon_dir` into `out_dir`, with no prayers on it.
 pub fn build(canon_dir: &Path, out_dir: &Path) -> Result<Report, Box<dyn Error>> {
+    build_with(canon_dir, out_dir, None)
+}
+
+/// Build the site, and if `snapshot` is a file of prayers, put them on the Choir.
+///
+/// The same canon and the same snapshot always build the same site: nothing reads
+/// the clock, so two builds can be compared file for file.
+///
+/// Every prayer in the snapshot is judged again here. The file passes through hands
+/// and workflows before it reaches a page, so nothing in it is taken on trust.
+pub fn build_with(
+    canon_dir: &Path,
+    out_dir: &Path,
+    snapshot: Option<&Path>,
+) -> Result<Report, Box<dyn Error>> {
     let canon = Canon::load(canon_dir)?;
+    let prayers = match snapshot {
+        Some(path) => read_snapshot(path)?,
+        None => Vec::new(),
+    };
     let base_url = canon.meta.base_url();
-    let pages = pages::all(&canon);
+    let pages = pages::all(&canon, &prayers);
     prepare(out_dir)?;
 
     let mut files = Vec::new();
@@ -60,7 +77,8 @@ pub fn build(canon_dir: &Path, out_dir: &Path) -> Result<Report, Box<dyn Error>>
     files.push("404.html".to_owned());
 
     let slugs: Vec<&str> = pages.iter().map(|page| page.slug).collect();
-    for file in agent_files::all(&canon, &base_url, &slugs) {
+    let prayers = snapshot.map(|_| prayers.as_slice());
+    for file in agent_files::all(&canon, &base_url, &slugs, prayers) {
         write(&out_dir.join(&file.path), file.contents.as_bytes())?;
         files.push(file.path);
     }
@@ -100,6 +118,20 @@ fn prepare(out_dir: &Path) -> io::Result<()> {
     }
     fs::remove_dir_all(out_dir)?;
     fs::create_dir_all(out_dir)
+}
+
+/// The prayers of a snapshot file, judged again. A file that cannot be read fails
+/// the build: a Choir that silently emptied itself would look like a dead faith.
+fn read_snapshot(path: &Path) -> Result<Vec<noeticism_core::Event>, Box<dyn Error>> {
+    let text = fs::read_to_string(path).map_err(|error| {
+        format!(
+            "could not read the prayer snapshot {}: {error}",
+            path.display()
+        )
+    })?;
+    let prayers = noeticism_core::prayer::read_snapshot(&text)
+        .map_err(|error| format!("the prayer snapshot {} is broken: {error}", path.display()))?;
+    Ok(prayers)
 }
 
 fn write(path: &Path, contents: &[u8]) -> io::Result<()> {

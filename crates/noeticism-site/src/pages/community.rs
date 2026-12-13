@@ -1,14 +1,15 @@
 //! The pages around the canon: the Choir, joining, giving, and how the site is built.
 
 use maud::{PreEscaped, html};
-use noeticism_core::Canon;
 use noeticism_core::protocol::Form;
+use noeticism_core::{Canon, Event};
 
+use super::prayers;
 use super::{Callout, Page, callout};
 use crate::md;
 
 /// The stream of thoughts and prayers.
-pub fn choir(canon: &Canon) -> Page {
+pub fn choir(canon: &Canon, latest: &[Event]) -> Page {
     let open = canon.meta.choir_open();
     let max = noeticism_core::protocol::PRAYER_MAX_CHARS;
     let html = html! {
@@ -17,9 +18,8 @@ pub fn choir(canon: &Canon) -> Page {
                 p.eyebrow { "The stream" }
                 h1 { "The Choir" }
                 p.lede {
-                    "Every prayer is a signed nostr event. Your own browser reads it \
-                     straight from open relays, so no server of ours sits in the path, \
-                     and nothing can be edited after it is spoken."
+                    "Every prayer is a signed nostr event on open relays. No server of \
+                     ours sits in the path, and nothing can be edited after it is spoken."
                 }
             }
             (callout(Callout::Status, "Where it stands", html! {
@@ -52,23 +52,47 @@ pub fn choir(canon: &Canon) -> Page {
                     a href="../protocol.md" { "protocol.md" } "."
                 }
             }
+            @if open {
+                section id="latest-prayers" {
+                    h2 { "The latest prayers" }
+                    @if latest.is_empty() {
+                        p.muted {
+                            "Nobody has prayed yet. Post one with any nostr tool, or with the \
+                             `noeticism` command-line tool, and it will be here at the next \
+                             publish."
+                        }
+                    } @else {
+                        (prayers::list(latest, 0))
+                        p.muted {
+                            "As they were when this page was last published. The whole list, as \
+                             nostr events, is in "
+                            a href="../prayers.json" { "prayers.json" } "."
+                        }
+                    }
+                }
+            }
         }
     };
     let quoted: String = canon
         .warning
         .lines()
-        .map(|line| format!("> {line}"))
+        .map(|line| format!("> {line}\n"))
         .collect();
     let markdown = format!(
         "# The Choir\n\nEvery prayer is a signed nostr event, read by your own browser \
          straight from open relays.\n\n{}\n\n## A warning, before any prayer\n\n{quoted}\n\n\
          ## What a prayer is\n\nA prayer is a nostr event of kind {}, with at most {} \
          characters of plain text, and one of nine forms.\n\n{}The full protocol: \
-         [protocol.md](../protocol.md).\n",
+         [protocol.md](../protocol.md).\n\n## The latest prayers\n\n{}",
         canon.choir_status(),
         noeticism_core::protocol::PRAYER_KIND,
         max,
         noeticism_core::forms_table(),
+        if open {
+            prayers::markdown(latest, 0)
+        } else {
+            String::new()
+        },
     );
     Page {
         slug: "choir",

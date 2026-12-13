@@ -22,8 +22,18 @@ repository = "https://github.com/noeticism-faith/noeticism.faith"
 # The domain the site is served from, without a scheme. Setting it writes the CNAME
 # file, and every link, the sitemap and the feed use it as the site's address.
 domain = "noeticism.faith"
-# Relays run by the faith. The first one opens the Choir.
-relays = []
+# Where the Choir lives. The first entry opens the Choir.
+#
+# These are public relays, checked with `noeticism probe` on 2026-12-14: each one took
+# the faith's kind of event and handed it back. They are nobody's property and carry
+# no write policy of ours, so every reader checks each prayer's signature and proof
+# of work for itself. Relays the faith runs go at the front of this list.
+relays = [
+    "wss://nos.lol",
+    "wss://relay.primal.net",
+    "wss://nostr.mom",
+    "wss://relay.snort.social",
+]
 # The faith's own public key, as an npub. Empty until it has been generated offline.
 voice_npub = ""
 

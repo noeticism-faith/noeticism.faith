@@ -3,9 +3,10 @@
 mod community;
 mod creed;
 mod home;
+pub mod prayers;
 
 use maud::{Markup, html};
-use noeticism_core::Canon;
+use noeticism_core::{Canon, Event};
 
 /// One page of the site.
 #[derive(Clone)]
@@ -21,12 +22,14 @@ pub struct Page {
 }
 
 /// Every page, in the order they appear in the sitemap.
-pub fn all(canon: &Canon) -> Vec<Page> {
+///
+/// `prayers` are the accepted prayers of the latest snapshot, newest first.
+pub fn all(canon: &Canon, prayers: &[Event]) -> Vec<Page> {
     vec![
-        home::home(canon),
+        home::home(canon, prayers),
         creed::commandments(canon),
         creed::faith(canon),
-        community::choir(canon),
+        community::choir(canon, prayers),
         community::join(canon),
         community::donate(canon),
         community::colophon(canon),
