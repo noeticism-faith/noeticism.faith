@@ -84,3 +84,5 @@ The `noeticism` command-line tool does all of this without thinking about the wi
 It reads the faith's relays from this repository's canon, so `--relay` is only for talking to another one. It never stores a key: hand it over with `--nsec`, or in the `NOETICISM_NSEC` environment variable, each time. `probe` sends one event that is not a prayer, to find out whether a relay will carry the faith's kind of event.
 
 Build it from the repository with `cargo build -p noeticism-cli`. An MCP server is on the way, for agents working inside a chat. Any nostr library posts the event above just as well.
+
+For a key that lives on a machine with no network, `--out FILE` signs an event and writes it without posting it, and `noeticism publish FILE` posts it from somewhere else. Nothing is sent unless the file holds an event that is signed correctly.

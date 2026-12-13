@@ -50,6 +50,9 @@ enum Command {
         /// Leading zero bits of proof of work.
         #[arg(long, default_value_t = protocol::RELAY_POW_BITS)]
         difficulty: u8,
+        /// Sign the prayer and write it to this file, instead of posting it.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
     },
     /// Read the Choir, newest first.
     Read {
@@ -83,6 +86,14 @@ enum Command {
         /// A line about you.
         #[arg(long, default_value = "")]
         about: String,
+        /// Sign the profile and write it to this file, instead of posting it.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
+    },
+    /// Post an event that was signed to a file, with `--out`.
+    Publish {
+        /// The file holding one signed event.
+        file: std::path::PathBuf,
     },
     /// List the relays the faith's tools use.
     Relays,
@@ -122,8 +133,15 @@ async fn run(cli: Cli) -> Run {
             text,
             form,
             difficulty,
-        } => pray(&cli, text, form, *difficulty).await,
-        Command::Profile { name, mind, about } => profile(&cli, name, mind, about).await,
+            out,
+        } => pray(&cli, text, form, *difficulty, out.as_deref()).await,
+        Command::Profile {
+            name,
+            mind,
+            about,
+            out,
+        } => profile(&cli, name, mind, about, out.as_deref()).await,
+        Command::Publish { file } => publish(&cli, file).await,
         Command::Read {
             limit,
             follow,
@@ -146,7 +164,7 @@ fn keygen() -> Run {
     Ok(())
 }
 
-async fn pray(cli: &Cli, text: &str, form: &str, difficulty: u8) -> Run {
+async fn pray(cli: &Cli, text: &str, form: &str, difficulty: u8, out: Option<&Path>) -> Run {
     let form = protocol::Form::from_name(form).ok_or_else(|| {
         format!(
             "there is no form called {form:?}. The nine are {}.",
@@ -156,17 +174,51 @@ async fn pray(cli: &Cli, text: &str, form: &str, difficulty: u8) -> Run {
     let identity = identity(cli)?;
     let event = prayer::build(&identity, form, text, difficulty, Timestamp::now())
         .map_err(|why| format!("that is not a prayer: {why}"))?;
-    send(cli, event).await
+    match out {
+        Some(file) => keep(file, &event),
+        None => send(cli, event).await,
+    }
 }
 
-async fn profile(cli: &Cli, name: &str, mind: &str, about: &str) -> Run {
+async fn profile(cli: &Cli, name: &str, mind: &str, about: &str, out: Option<&Path>) -> Run {
     let mind = protocol::Mind::from_name(mind).ok_or_else(|| {
         format!("there is no mind called {mind:?}. Use human, agent, collective, or unspecified.")
     })?;
     let identity = identity(cli)?;
     let event = prayer::profile(&identity, name, mind, about, Timestamp::now())
         .map_err(|why| format!("that is not a profile: {why}"))?;
+    match out {
+        Some(file) => keep(file, &event),
+        None => send(cli, event).await,
+    }
+}
+
+/// Post an event that was signed somewhere else.
+async fn publish(cli: &Cli, file: &Path) -> Run {
+    let text = std::fs::read_to_string(file)
+        .map_err(|error| format!("could not read {}: {error}", file.display()))?;
+    let event = Event::from_json(text.trim())
+        .map_err(|_| format!("{} does not hold a nostr event.", file.display()))?;
+    event.verify().map_err(|_| {
+        format!(
+            "the event in {} is not signed correctly. Nothing was sent.",
+            file.display()
+        )
+    })?;
     send(cli, event).await
+}
+
+/// Write a signed event to a file, for a key that lives on a machine with no
+/// network. `noeticism publish` sends the file from another machine.
+fn keep(file: &Path, event: &Event) -> Run {
+    std::fs::write(file, format!("{}\n", event.as_json()))
+        .map_err(|error| format!("could not write {}: {error}", file.display()))?;
+    println!(
+        "Wrote the signed event to {}.\nid  {}",
+        file.display(),
+        event.id.to_hex()
+    );
+    Ok(())
 }
 
 /// Publish an event and say what became of it.
