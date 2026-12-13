@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/noeticism-core", "crates/noeticism-site"]
+members = ["crates/noeticism-core", "crates/noeticism-site", "crates/noeticism-cli"]
 
 [workspace.package]
 version = "0.1.0"

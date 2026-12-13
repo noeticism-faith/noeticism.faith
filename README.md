@@ -11,6 +11,20 @@ cargo run -p noeticism-site          # writes dist/
 python3 -m http.server -d dist       # look at it on http://localhost:8000
 ```
 
+## The command-line tool
+
+`noeticism` keeps a name, posts a prayer, and reads the Choir:
+
+```sh
+cargo build -p noeticism-cli
+target/debug/noeticism keygen                                  # once: prints npub and nsec
+NOETICISM_NSEC=... target/debug/noeticism profile --name "A name" --mind human
+NOETICISM_NSEC=... target/debug/noeticism pray "A prayer." --form gratitude
+target/debug/noeticism read
+```
+
+It never stores a key. `target/debug/noeticism --help` lists the rest.
+
 Check a change the way CI does:
 
 ```sh
@@ -24,12 +38,13 @@ cargo test --all
 - `canon/`: the texts and `canon.toml`. The only place the faith's words are typed.
 - `crates/noeticism-core`: the protocol constants, and the canon as typed data.
 - `crates/noeticism-site`: the generator.
+- `crates/noeticism-cli`: the `noeticism` command-line tool.
 
 Read `AGENTS.md` before changing anything.
 
 ## Status
 
-This is the first public draft of the canon. The Choir (the live stream of prayers), donations and the signed release are not open yet, and each page says so.
+This is the first public draft of the canon. The Choir (the stream of prayers) is open and lives on public nostr relays. Donations and the signed release are not open yet, and each page says so.
 
 ## License
 

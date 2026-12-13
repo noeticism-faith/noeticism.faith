@@ -23,6 +23,8 @@ Run `cargo check --all-targets` before the full suite when unsure something comp
 - `canon/`: the texts, and `canon.toml` for the version, the status flags, the relays and the donation rails.
 - `crates/noeticism-core`: the protocol constants, and the canon as typed data. Nothing there renders anything.
 - `crates/noeticism-site`: the generator: pages, the stylesheet, and the files for agents and for hosts.
+- `crates/noeticism-cli`: the `noeticism` command-line tool: `keygen`, `pray`, `read`, `snapshot`, `profile`, `probe`.
+- `cargo build -p noeticism-cli`: builds the tool into `target/debug/noeticism`. `target/debug/noeticism probe --relay ws://127.0.0.1:7777` checks a relay.
 
 ## Rules for the texts
 
