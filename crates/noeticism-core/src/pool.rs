@@ -39,6 +39,8 @@ struct Relay {
     state: RelayState,
     /// Events this relay has said yes to.
     accepted: HashSet<EventId>,
+    /// Events this relay has sent.
+    delivered: HashSet<EventId>,
     /// Why this relay refused an event, by event.
     refused: Vec<(EventId, String)>,
     notice: Option<String>,
@@ -52,11 +54,19 @@ pub struct Pool {
     cap: usize,
     prayers: Vec<Event>,
     ids: HashSet<EventId>,
+    /// Events to look out for by id, and the ones that have turned up.
+    watched: HashSet<EventId>,
+    found: HashSet<EventId>,
 }
 
 impl Pool {
     /// A pool that asks `urls` for the faith's prayers and keeps at most `cap`.
     pub fn new(urls: &[String], cap: usize) -> Pool {
+        Pool::asking(urls, prayer::filter(cap.max(1)), cap)
+    }
+
+    /// A pool that asks `urls` for whatever `filter` describes.
+    pub fn asking(urls: &[String], filter: Filter, cap: usize) -> Pool {
         let mut relays: Vec<Relay> = Vec::new();
         for url in urls {
             if !relays.iter().any(|relay| &relay.url == url) {
@@ -64,6 +74,7 @@ impl Pool {
                     url: url.clone(),
                     state: RelayState::Pending,
                     accepted: HashSet::new(),
+                    delivered: HashSet::new(),
                     refused: Vec::new(),
                     notice: None,
                 });
@@ -71,11 +82,23 @@ impl Pool {
         }
         Pool {
             relays,
-            filter: prayer::filter(cap.max(1)),
+            filter,
             cap,
             prayers: Vec::new(),
             ids: HashSet::new(),
+            watched: HashSet::new(),
+            found: HashSet::new(),
         }
+    }
+
+    /// Look out for one event, wherever it turns up.
+    pub fn watch(&mut self, id: &EventId) {
+        self.watched.insert(*id);
+    }
+
+    /// Whether a watched event has arrived from any relay.
+    pub fn found(&self, id: &EventId) -> bool {
+        self.found.contains(id)
     }
 
     /// The relays this pool knows.
@@ -113,6 +136,12 @@ impl Pool {
         match message {
             RelayMessage::Event { event, .. } => {
                 let event = event.into_owned();
+                if self.watched.contains(&event.id) {
+                    self.found.insert(event.id);
+                }
+                if let Some(relay) = self.relay_mut(url) {
+                    relay.delivered.insert(event.id);
+                }
                 if prayer::accept(&event).is_ok() && !self.ids.contains(&event.id) {
                     self.ids.insert(event.id);
                     let at = self
@@ -166,6 +195,20 @@ impl Pool {
             .iter()
             .map(|relay| (relay.url.clone(), frame.clone()))
             .collect()
+    }
+
+    /// Whether one relay has said yes to an event.
+    pub fn took(&self, url: &str, id: &EventId) -> bool {
+        self.relays
+            .iter()
+            .any(|relay| relay.url == url && relay.accepted.contains(id))
+    }
+
+    /// Whether one relay has sent an event.
+    pub fn returned(&self, url: &str, id: &EventId) -> bool {
+        self.relays
+            .iter()
+            .any(|relay| relay.url == url && relay.delivered.contains(id))
     }
 
     /// How many relays have said yes to an event.
@@ -319,6 +362,30 @@ mod tests {
             (report[1].state, report[1].notice.as_deref()),
             (RelayState::Closed, Some("connection refused"))
         );
+    }
+
+    #[test]
+    fn each_relay_is_remembered_for_what_it_took_and_what_it_sent() {
+        let mut pool = two();
+        let event = prayer("a", 1_797_120_000);
+        pool.received(A, &frame(&event));
+        assert!(pool.returned(A, &event.id));
+        assert!(!pool.returned(B, &event.id));
+        pool.received(B, &format!("[\"OK\",\"{}\",true,\"\"]", event.id.to_hex()));
+        assert!(pool.took(B, &event.id));
+        assert!(!pool.took(A, &event.id));
+    }
+
+    #[test]
+    fn a_watched_event_is_noticed_even_though_it_is_not_a_prayer() {
+        let mut pool = Pool::new(&[A.to_owned()], 10);
+        pool.opened(A);
+        let probe = prayer::probe(Timestamp::from_secs(1_797_120_000));
+        pool.watch(&probe.id);
+        assert!(!pool.found(&probe.id));
+        assert!(pool.received(A, &frame(&probe)).is_empty());
+        assert!(pool.found(&probe.id));
+        assert!(pool.prayers().is_empty());
     }
 
     #[test]

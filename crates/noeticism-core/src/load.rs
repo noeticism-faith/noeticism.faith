@@ -607,7 +607,7 @@ mod tests {
             .contains("bare host")
         );
         assert!(
-            check(&base.replace("relays = []", "relays = [\"ws://relay.example\"]"))
+            check(&base.replace("\"wss://nos.lol\"", "\"ws://nos.lol\""))
                 .contains("must start with wss://")
         );
         assert!(

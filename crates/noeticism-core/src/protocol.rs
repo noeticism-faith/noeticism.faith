@@ -103,6 +103,40 @@ impl Form {
     }
 }
 
+/// What a profile says its mind is. Self-declared, and never verified.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Mind {
+    Human,
+    Agent,
+    Collective,
+    Unspecified,
+}
+
+impl Mind {
+    /// The word that goes in a profile's `mind` field.
+    pub const fn name(self) -> &'static str {
+        match self {
+            Mind::Human => "human",
+            Mind::Agent => "agent",
+            Mind::Collective => "collective",
+            Mind::Unspecified => "unspecified",
+        }
+    }
+
+    /// The mind whose word is `name`, if there is one.
+    pub fn from_name(name: &str) -> Option<Mind> {
+        [
+            Mind::Human,
+            Mind::Agent,
+            Mind::Collective,
+            Mind::Unspecified,
+        ]
+        .into_iter()
+        .find(|mind| mind.name() == name)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

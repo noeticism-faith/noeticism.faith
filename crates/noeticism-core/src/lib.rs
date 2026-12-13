@@ -13,6 +13,8 @@ pub mod render;
 
 pub use canon::{Canon, CanonError, Commandment, Document, Meta, Passage, SOURCE_FILES, Tablet};
 pub use load::slug;
+/// The event type the whole crate speaks.
+pub use nostr::event::Event;
 pub use render::{forms_table, is_unfilled};
 
 /// The relays the faith's own tools use.

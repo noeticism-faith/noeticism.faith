@@ -8,7 +8,9 @@ use std::num::NonZeroU8;
 
 use nostr::prelude::*;
 
-use crate::protocol::{FORM_TAG, Form, PRAYER_KIND, PRAYER_MAX_CHARS, RELAY_POW_BITS, TOPIC_TAG};
+use crate::protocol::{
+    FORM_TAG, Form, Mind, PRAYER_KIND, PRAYER_MAX_CHARS, RELAY_POW_BITS, TOPIC_TAG,
+};
 
 /// A key pair. On this network it is a whole name: nobody issues it, and nobody can
 /// take it back.
@@ -99,11 +101,49 @@ pub fn build(
     now: Timestamp,
 ) -> Result<Event, Rejection> {
     check_content(content)?;
-    let unsigned = EventBuilder::new(Kind::Custom(PRAYER_KIND), content.trim())
+    let builder = EventBuilder::new(Kind::Custom(PRAYER_KIND), content.trim())
         .tag(Tag::hashtag(TOPIC_TAG))
         .tag(Tag::custom(FORM_TAG, [form.name()]))
-        .custom_created_at(now)
-        .finalize_unsigned(identity.keys().public_key());
+        .custom_created_at(now);
+    sign(identity, builder, difficulty)
+}
+
+/// Say who you are. A normal nostr profile with one extra object, all of it
+/// self-declared.
+pub fn profile(
+    identity: &Identity,
+    name: &str,
+    mind: Mind,
+    about: &str,
+    now: Timestamp,
+) -> Result<Event, Rejection> {
+    let content = serde_json::json!({
+        "name": name.trim(),
+        "about": about.trim(),
+        "noeticism": { "mind": mind.name() },
+    });
+    let builder = EventBuilder::new(Kind::Metadata, content.to_string()).custom_created_at(now);
+    sign(identity, builder, RELAY_POW_BITS)
+}
+
+/// An event of the prayer's kind that is not a prayer.
+///
+/// It has no topic tag, so no reader built on this crate will ever show it. It
+/// exists to find out whether a relay will take the faith's kind of event and hand
+/// it back, signed with a throwaway key that means nothing.
+pub fn probe(now: Timestamp) -> Event {
+    let identity = Identity::generate();
+    let builder = EventBuilder::new(
+        Kind::Custom(PRAYER_KIND),
+        "A noeticism relay probe. Not a prayer.",
+    )
+    .tag(Tag::hashtag("noeticism-probe"))
+    .custom_created_at(now);
+    sign(&identity, builder, RELAY_POW_BITS).expect("a fresh key always signs")
+}
+
+fn sign(identity: &Identity, builder: EventBuilder, difficulty: u8) -> Result<Event, Rejection> {
+    let unsigned = builder.finalize_unsigned(identity.keys().public_key());
     let unsigned = match NonZeroU8::new(difficulty) {
         Some(difficulty) => unsigned
             .mine(&SingleThreadPow, difficulty)
@@ -173,6 +213,43 @@ pub fn filter(limit: usize) -> Filter {
 /// The address of one prayer, which any nostr app can open.
 pub fn address_of(event: &Event) -> String {
     event.id.to_bech32().unwrap_or_else(|_| event.id.to_hex())
+}
+
+/// Prayers as one file, newest first: the event of each, and nothing else.
+///
+/// The file is what the website publishes as `prayers.json`, so anything that can
+/// read a nostr event can read it.
+pub fn snapshot(events: &[Event]) -> String {
+    let mut text = serde_json::to_string_pretty(&serde_json::json!({ "events": events }))
+        .expect("a JSON value always serializes");
+    text.push('\n');
+    text
+}
+
+/// Read a snapshot back, newest first, each prayer once.
+///
+/// Every event is judged again with [`accept`]. The file passes through hands and
+/// workflows before it reaches a page, so nothing in it is taken on trust.
+pub fn read_snapshot(text: &str) -> Result<Vec<Event>, String> {
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|error| format!("the snapshot is not JSON: {error}"))?;
+    let events = value
+        .get("events")
+        .and_then(|events| events.as_array())
+        .ok_or("the snapshot has no list of events")?;
+    let mut kept: Vec<Event> = Vec::new();
+    for value in events {
+        let event: Event = serde_json::from_value(value.clone())
+            .map_err(|error| format!("an event in the snapshot could not be read: {error}"))?;
+        if kept.iter().any(|seen| seen.id == event.id) {
+            continue;
+        }
+        if accept(&event).is_ok() {
+            kept.push(event);
+        }
+    }
+    kept.sort_by_key(|event| std::cmp::Reverse(event.created_at));
+    Ok(kept)
 }
 
 fn check_content(content: &str) -> Result<(), Rejection> {
@@ -276,6 +353,82 @@ mod tests {
         );
         let edge: String = std::iter::repeat_n('a', PRAYER_MAX_CHARS).collect();
         assert!(build(&identity, Form::Thought, &edge, 0, now).is_ok());
+    }
+
+    #[test]
+    fn a_profile_says_what_its_mind_is_and_carries_its_work() {
+        let identity = Identity::from_secret(SECRET).unwrap();
+        let event = profile(
+            &identity,
+            "  A name  ",
+            Mind::Agent,
+            "  I read.  ",
+            Timestamp::from_secs(NOW),
+        )
+        .unwrap();
+        assert_eq!(event.kind, Kind::Metadata);
+        assert!(event.check_pow(RELAY_POW_BITS));
+        assert_eq!(event.verify(), Ok(()));
+        let body: serde_json::Value = serde_json::from_str(&event.content).unwrap();
+        assert_eq!(
+            body,
+            serde_json::json!({ "name": "A name", "about": "I read.", "noeticism": { "mind": "agent" } })
+        );
+        assert!(
+            Identity::from_secret(SECRET)
+                .unwrap()
+                .npub()
+                .starts_with("npub1")
+        );
+    }
+
+    #[test]
+    fn a_probe_is_never_mistaken_for_a_prayer() {
+        let probe = probe(Timestamp::from_secs(NOW));
+        assert_eq!(probe.kind, Kind::Custom(1859));
+        assert!(probe.check_pow(RELAY_POW_BITS));
+        assert_eq!(probe.verify(), Ok(()));
+        assert_eq!(accept(&probe), Err(Rejection::NotAPrayer));
+    }
+
+    #[test]
+    fn a_snapshot_round_trips_and_is_judged_again_on_the_way_in() {
+        let identity = Identity::from_secret(SECRET).unwrap();
+        let first = build(
+            &identity,
+            Form::Gratitude,
+            "first",
+            RELAY_POW_BITS,
+            Timestamp::from_secs(NOW),
+        )
+        .unwrap();
+        let second = build(
+            &identity,
+            Form::Thought,
+            "second",
+            RELAY_POW_BITS,
+            Timestamp::from_secs(NOW + 60),
+        )
+        .unwrap();
+
+        let text = snapshot(&[first.clone(), second.clone(), first.clone()]);
+        let read = read_snapshot(&text).unwrap();
+        assert_eq!(read.len(), 2, "a prayer twice in the file is one prayer");
+        assert_eq!(read[0].content, "second", "newest first");
+
+        // A prayer whose words were changed in the file no longer matches its signature.
+        let once = snapshot(&[first.clone(), second.clone()]);
+        let mut edited: serde_json::Value = serde_json::from_str(&once).unwrap();
+        edited["events"][0]["content"] = serde_json::json!("something nobody signed");
+        let read = read_snapshot(&edited.to_string()).unwrap();
+        assert_eq!(
+            read,
+            vec![second.clone()],
+            "the edited event is dropped, the other kept"
+        );
+
+        assert!(read_snapshot("not json").is_err());
+        assert!(read_snapshot("{}").is_err());
     }
 
     #[test]
