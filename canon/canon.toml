@@ -44,7 +44,13 @@ open = false
 # committed. To open: paste the three blocks below, fill in each address, set open to
 # true, and push. The give page and donate.json open together.
 #
+# "chain" tells the build what the address should look like: ethereum, bitcoin,
+# lightning (an address like name@host), monero, or other. The build refuses an
+# address that does not look right for its chain, because a wrong one loses every
+# donation sent to it.
+#
 # [[donations.rails]]
+# chain = "ethereum"
 # label = "Ethereum"
 # # One address for every EVM network: Ethereum mainnet, Base, and any other chain or
 # # L2 that uses Ethereum addresses.
@@ -52,9 +58,11 @@ open = false
 # note = "Ethereum, Base, and every chain that uses Ethereum addresses"
 #
 # [[donations.rails]]
+# chain = "bitcoin"
 # label = "Bitcoin"
 # address = "bc1..."
 #
 # [[donations.rails]]
+# chain = "monero"
 # label = "Monero"
 # address = "4..."

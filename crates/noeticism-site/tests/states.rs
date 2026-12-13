@@ -37,7 +37,7 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
             dir,
             "canon.toml",
             "open = false",
-            "open = true\nrails = [{ label = \"Test coin\", address = \"test-address-123\" }]",
+            "open = true\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"test-address-123\" }]",
         )
     });
     edited.expect("this test still knows how to open the canon");
@@ -93,7 +93,7 @@ fn a_closed_canon_never_leaks_an_address() {
             dir,
             "canon.toml",
             "open = false",
-            "open = false\nrails = [{ label = \"Test coin\", address = \"not-yet-public\" }]",
+            "open = false\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"not-yet-public\" }]",
         )
     });
     edited.expect("this test still knows the shape of the canon");
@@ -167,7 +167,7 @@ fn a_rail_added_the_way_canon_toml_documents_builds() {
         if !text.contains("# [[donations.rails]]") {
             return Err("canon.toml no longer documents how to add a rail".to_owned());
         }
-        text.push_str("\n[[donations.rails]]\nlabel = \"Test coin\"\naddress = \"documented-address\"\nnote = \"Optional\"\n");
+        text.push_str("\n[[donations.rails]]\nchain = \"other\"\nlabel = \"Test coin\"\naddress = \"documented-address\"\nnote = \"Optional\"\n");
         fs::write(&path, text).map_err(|error| error.to_string())
     });
     edited.expect("this test still knows the canon");

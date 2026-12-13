@@ -152,16 +152,66 @@ impl Meta {
         }
 
         for rail in &self.donations.rails {
-            if rail.label.trim().is_empty() || rail.address.trim().is_empty() {
-                return Err(bad(
-                    "every donations.rails entry needs a label and an address",
-                ));
+            if rail.chain.trim().is_empty() || rail.label.trim().is_empty() {
+                return Err(bad("every donations.rails entry needs a chain and a label"));
+            }
+            if !address_is_plausible(&rail.chain, &rail.address) {
+                let wrong = format!(
+                    "the {} address {:?} in donations.rails does not look like one. A wrong \
+                     address loses every donation sent to it",
+                    rail.chain, rail.address
+                );
+                return Err(bad(&wrong));
             }
         }
         if self.donations.open && !self.donations_open() {
             return Err(bad("donations.open is true, but no rail has an address"));
         }
         Ok(())
+    }
+}
+
+/// The chains a donation rail can name.
+pub const CHAINS: [&str; 5] = ["ethereum", "bitcoin", "lightning", "monero", "other"];
+
+/// Whether an address looks like an address of its chain.
+///
+/// This cannot prove that an address belongs to anyone. It catches the mistakes
+/// people actually make: a missing character, a pasted label, an address under the
+/// wrong chain.
+pub fn address_is_plausible(chain: &str, address: &str) -> bool {
+    let address = address.trim();
+    match chain {
+        "ethereum" => address.strip_prefix("0x").is_some_and(|rest| {
+            rest.len() == 40 && rest.bytes().all(|byte| byte.is_ascii_hexdigit())
+        }),
+        "bitcoin" => {
+            (26..=62).contains(&address.len())
+                && ["bc1", "tb1", "bcrt1", "1", "3"]
+                    .iter()
+                    .any(|start| address.starts_with(start))
+                && !address.contains(' ')
+        }
+        "lightning" => named_address(address),
+        "monero" => {
+            (address.len() == 95 && address.starts_with(['4', '8'])) || named_address(address)
+        }
+        "other" => !address.is_empty(),
+        _ => false,
+    }
+}
+
+/// An address like `name@host.example`: something, an @, and a host with a dot.
+fn named_address(address: &str) -> bool {
+    match address.split_once('@') {
+        Some((name, host)) => {
+            !name.is_empty()
+                && !host.contains('@')
+                && host.split_once('.').is_some_and(|(first, rest)| {
+                    !first.is_empty() && !rest.is_empty() && !rest.contains("..")
+                })
+        }
+        None => false,
     }
 }
 
@@ -616,19 +666,59 @@ mod tests {
         );
         assert!(check(&format!("{base}nonsense = 1\n")).contains("unknown field"));
 
-        let with_rail = |address: &str| {
-            format!("{base}\n[[donations.rails]]\nlabel = \"Coin\"\naddress = \"{address}\"\n")
+        let with_rail = |chain: &str, address: &str| {
+            format!(
+                "{base}\n[[donations.rails]]\nchain = \"{chain}\"\nlabel = \"Coin\"\naddress = \"{address}\"\n"
+            )
         };
-        assert!(check(&with_rail("")).contains("needs a label and an address"));
+        assert!(check(&with_rail("other", "")).contains("does not look like one"));
+        assert!(check(&with_rail("", "abc")).contains("needs a chain and a label"));
+        assert!(check(&with_rail("ethereum", "0x123")).contains("A wrong address loses"));
+        assert!(check(&with_rail("dogecoin", "abc")).contains("does not look like one"));
         assert!(
             check(&base.replace("open = false", "open = true"))
                 .contains("donations.open is true, but no rail")
         );
-        let open = with_rail("abc").replace("open = false", "open = true");
+        let open = with_rail("other", "abc").replace("open = false", "open = true");
         assert!(
             toml::from_str::<Meta>(&open).unwrap().check().is_ok(),
             "giving that is open, with an address, passes"
         );
+    }
+
+    #[test]
+    fn an_address_that_does_not_look_like_its_chain_is_refused() {
+        let ethereum = format!("0x{}", "ab".repeat(20));
+        for (chain, address) in [
+            ("ethereum", ethereum.as_str()),
+            ("bitcoin", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
+            ("bitcoin", "1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2"),
+            ("lightning", "noeticism@getalby.com"),
+            (
+                "monero",
+                "44AFFq5kSiGBoZ4NMDwYtN18obc8AemS33DBLWs3H7otXft3XjrpDtQGv7SqSsaBYBb98uNbr2VBBEt7f2wfn3RVGQBPM3A",
+            ),
+            ("monero", "noeticism@monero.example"),
+            ("other", "anything at all"),
+        ] {
+            assert!(address_is_plausible(chain, address), "{chain}: {address}");
+        }
+        let short = format!("0x{}", "ab".repeat(19));
+        let bare = "ab".repeat(20);
+        for (chain, address) in [
+            ("ethereum", short.as_str()),
+            ("ethereum", bare.as_str()),
+            ("ethereum", "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"),
+            ("bitcoin", "0xAb5801a7D398351b8bE11C439e05C5B3489c58"),
+            ("bitcoin", "bc1 short"),
+            ("lightning", "noeticism"),
+            ("lightning", "noeticism@localhost"),
+            ("monero", ""),
+            ("other", "  "),
+            ("dogecoin", "DSomeAddress"),
+        ] {
+            assert!(!address_is_plausible(chain, address), "{chain}: {address}");
+        }
     }
 
     #[test]

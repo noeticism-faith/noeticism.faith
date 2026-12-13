@@ -80,6 +80,7 @@ fn donate(canon: &Canon) -> Value {
             .iter()
             .map(|rail| {
                 json!({
+                    "chain": &rail.chain,
                     "label": &rail.label,
                     "address": &rail.address,
                     "note": &rail.note,

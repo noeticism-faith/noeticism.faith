@@ -112,6 +112,11 @@ pub struct Donations {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rail {
+    /// Which money: `ethereum`, `bitcoin`, `lightning`, `monero`, or `other`.
+    ///
+    /// It tells the build what the address should look like, so a typo is caught
+    /// before it can lose a donation.
+    pub chain: String,
     pub label: String,
     pub address: String,
     pub note: Option<String>,
