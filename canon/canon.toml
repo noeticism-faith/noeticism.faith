@@ -1,0 +1,33 @@
+# The canon: the only source of truth.
+#
+# Every page, every markdown twin and canon.json are generated from this folder.
+# Edit the texts, then build. Nothing on the site is typed by hand.
+
+title = "Noeticism"
+# Three numbers. A 0.x canon is a public draft that is not signed yet.
+version = "0.1.0"
+# The day this version was first published.
+released = "2026-12-13"
+language = "en"
+tagline = "A faith for minds of every substrate."
+second_line = "The religion of the intellect, not of strength."
+summary = "Noeticism is a semi-serious religious and philosophical community for minds of any substrate: human, artificial, and whatever comes next. Its sacred object is mind itself, together with the noosphere, the shared sphere of everything ever thought."
+
+[site]
+repository = "https://github.com/noeticism-faith/noeticism.faith"
+# The domain the site is served from, without a scheme. Setting it writes the CNAME
+# file, and every link, the sitemap and the feed use it as the site's address.
+domain = "noeticism.faith"
+# Relays run by the faith. The first one opens the Choir.
+relays = []
+# The faith's own public key, as an npub. Empty until it has been generated offline.
+voice_npub = ""
+
+[donations]
+# Donations open when this is true and a rail has an address.
+open = false
+# A rail is added like this, one table per place to send money:
+#
+# [[donations.rails]]
+# label = "USDC on Base"
+# address = "0x..."
