@@ -35,7 +35,7 @@ relays = [
     "wss://relay.snort.social",
 ]
 # The faith's own public key, as an npub. Empty until it has been generated offline.
-voice_npub = ""
+voice_npub = "npub1nnghnh73sg7jc664md9fas2rtz6efval6qevvzqn9ezxul2ju4dqu4vvgq"
 
 [donations]
 # Donations open when this is true and a rail has an address.
