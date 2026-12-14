@@ -469,6 +469,13 @@ fn the_site_says_what_is_open_and_what_is_closed() {
     assert!(read(root, "index.html").contains("https://noeticism.faith/"));
     let colophon = read(root, "colophon/index.html");
     assert!(colophon.contains("Not signed yet") && colophon.contains("License"));
+    let canon: Value = serde_json::from_str(&read(root, "canon.json")).unwrap();
+    if let Some(voice) = canon["voice_npub"].as_str() {
+        assert!(
+            voice.starts_with("npub1") && colophon.contains(voice),
+            "colophon publishes the Voice key from canon.json"
+        );
+    }
 }
 
 /// The value of one attribute of an opening tag, if the tag has it.

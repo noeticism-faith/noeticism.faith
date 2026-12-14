@@ -725,6 +725,12 @@ h4 {
   text-wrap: pretty;
 }
 
+.prose code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
 .claims {
   list-style: none;
   margin: 0;

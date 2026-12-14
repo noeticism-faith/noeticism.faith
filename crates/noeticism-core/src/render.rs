@@ -20,7 +20,7 @@ impl Canon {
     /// What to tell a reader about donations.
     pub fn donations_status(&self) -> &'static str {
         if self.meta.donations_open() {
-            "Open. The addresses are signed by the faith's own key."
+            "Open. The addresses are not yet signed by the faith's own key."
         } else {
             "Not open yet. They open when the wallets are ready, and the addresses will be \
              signed by the faith's own key."
@@ -28,14 +28,19 @@ impl Canon {
     }
 
     /// What to tell a reader about the canon's signature.
-    pub fn signature_status(&self) -> &'static str {
-        if self.meta.signed() {
-            "Published as signed events on nostr, by the faith's own key. verify.md explains \
-             how to check a copy against them."
+    pub fn signature_status(&self) -> String {
+        if self.meta.has_voice() {
+            format!(
+                "Not signed yet. The faith's own public key is `{}`. From the first full release \
+                 the canon will be published as signed events by that key, and the colophon will \
+                 explain how to check a copy against them.",
+                self.meta.site.voice_npub
+            )
         } else {
             "Not signed yet. From the first full release it will also be published as signed \
              events on nostr, by the faith's own key, and the colophon will explain how to \
              check a copy against them."
+                .to_owned()
         }
     }
 
@@ -48,7 +53,7 @@ impl Canon {
                 "text": &passage.body,
             })
         };
-        json!({
+        let mut doc = json!({
             "name": &self.meta.title,
             "version": &self.meta.version,
             "released": &self.meta.released,
@@ -89,7 +94,11 @@ impl Canon {
                     })
                 }).collect::<Vec<_>>(),
             },
-        })
+        });
+        if self.meta.has_voice() {
+            doc["voice_npub"] = json!(&self.meta.site.voice_npub);
+        }
+        doc
     }
 
     /// Fill the `{{markers}}` in a markdown source from the canon and the protocol.
@@ -137,7 +146,7 @@ impl Canon {
             ("{{relays}}", relays),
             ("{{choir_status}}", self.choir_status().to_owned()),
             ("{{donations_status}}", self.donations_status().to_owned()),
-            ("{{signature_status}}", self.signature_status().to_owned()),
+            ("{{signature_status}}", self.signature_status()),
             ("{{prayer_kind}}", protocol::PRAYER_KIND.to_string()),
             ("{{topic_tag}}", protocol::TOPIC_TAG.to_string()),
             ("{{form_tag}}", protocol::FORM_TAG.to_string()),

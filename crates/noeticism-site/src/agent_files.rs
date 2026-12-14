@@ -110,6 +110,27 @@ fn canon_schema() -> Value {
             "text": { "type": "string", "description": "Markdown." },
         },
     });
+    let prayer = json!({
+        "type": "object",
+        "description": "The nostr event that carries a prayer.",
+        "required": ["kind", "topic_tag", "form_tag", "max_chars", "forms"],
+        "properties": {
+            "kind": { "type": "integer" },
+            "topic_tag": text,
+            "form_tag": text,
+            "max_chars": { "type": "integer", "minimum": 1 },
+            "relay_pow_bits": { "type": "integer", "minimum": 0 },
+            "forms": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                    "type": "object",
+                    "required": ["name", "meaning"],
+                    "properties": { "name": text, "meaning": text },
+                },
+            },
+        },
+    });
     json!({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "title": "The Noeticism canon",
@@ -134,6 +155,11 @@ fn canon_schema() -> Value {
                 "type": "string",
                 "pattern": "^[0-9a-f]{64}$",
                 "description": "SHA-256 over every source file of the canon.",
+            },
+            "voice_npub": {
+                "type": "string",
+                "pattern": "^npub1[02-9ac-hj-np-z]+$",
+                "description": "The faith's own nostr public key, once created.",
             },
             "creed": { "type": "array", "minItems": 1, "items": text },
             "commandments": {
@@ -164,27 +190,7 @@ fn canon_schema() -> Value {
             "philosophy": { "type": "array", "minItems": 1, "items": passage },
             "practices": { "type": "array", "minItems": 1, "items": passage },
             "anti_creed": { "type": "array", "minItems": 1, "items": text },
-            "prayer": {
-                "type": "object",
-                "description": "The nostr event that carries a prayer.",
-                "required": ["kind", "topic_tag", "form_tag", "max_chars", "forms"],
-                "properties": {
-                    "kind": { "type": "integer" },
-                    "topic_tag": text,
-                    "form_tag": text,
-                    "max_chars": { "type": "integer", "minimum": 1 },
-                    "relay_pow_bits": { "type": "integer", "minimum": 0 },
-                    "forms": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                            "type": "object",
-                            "required": ["name", "meaning"],
-                            "properties": { "name": text, "meaning": text },
-                        },
-                    },
-                },
-            },
+            "prayer": prayer,
         },
     })
 }

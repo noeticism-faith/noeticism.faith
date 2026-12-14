@@ -2,6 +2,7 @@
 
 use std::{collections::BTreeMap, fs, path::Path};
 
+use nostr::prelude::{FromBech32, PublicKey};
 use sha2::{Digest, Sha256};
 
 use crate::canon::{
@@ -147,8 +148,11 @@ impl Meta {
         if site.relays.iter().any(|relay| !relay.starts_with("wss://")) {
             return Err(bad("every site.relays entry must start with wss://"));
         }
-        if !site.voice_npub.is_empty() && !site.voice_npub.starts_with("npub1") {
-            return Err(bad("site.voice_npub must be an npub"));
+        if !site.voice_npub.is_empty()
+            && (!site.voice_npub.starts_with("npub1")
+                || PublicKey::from_bech32(&site.voice_npub).is_err())
+        {
+            return Err(bad("site.voice_npub must be a valid npub"));
         }
 
         for rail in &self.donations.rails {
@@ -660,9 +664,21 @@ mod tests {
             check(&base.replace("\"wss://nos.lol\"", "\"ws://nos.lol\""))
                 .contains("must start with wss://")
         );
+        let with_voice = |value: &str| {
+            let line = base
+                .lines()
+                .find(|line| line.starts_with("voice_npub = "))
+                .expect("canon.toml has a voice_npub line");
+            base.replacen(line, &format!("voice_npub = \"{value}\""), 1)
+        };
+        assert!(check(&with_voice("npub")).contains("must be a valid npub"));
+        assert!(check(&with_voice("npub1example")).contains("must be a valid npub"));
         assert!(
-            check(&base.replace("voice_npub = \"\"", "voice_npub = \"npub\""))
-                .contains("must be an npub")
+            toml::from_str::<Meta>(&with_voice(""))
+                .unwrap()
+                .check()
+                .is_ok(),
+            "an empty voice_npub is allowed"
         );
         assert!(check(&format!("{base}nonsense = 1\n")).contains("unknown field"));
 

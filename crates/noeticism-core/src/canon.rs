@@ -245,8 +245,8 @@ impl Meta {
                 .any(|rail| !rail.address.is_empty())
     }
 
-    /// True once the faith's own key is known.
-    pub fn signed(&self) -> bool {
+    /// True once the faith's own public key is known.
+    pub fn has_voice(&self) -> bool {
         !self.site.voice_npub.is_empty()
     }
 }

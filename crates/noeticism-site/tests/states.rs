@@ -6,6 +6,7 @@ mod common;
 use std::fs;
 
 use common::*;
+use nostr::prelude::*;
 use serde_json::Value;
 
 fn read(root: &std::path::Path, file: &str) -> String {
@@ -14,6 +15,7 @@ fn read(root: &std::path::Path, file: &str) -> String {
 
 #[test]
 fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
+    let voice = Keys::generate().public_key().to_bech32().unwrap();
     let (canon, edited) = copy_canon(|dir| {
         replace_in(
             dir,
@@ -27,11 +29,12 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
             "\"wss://nos.lol\"",
             "\"wss://relay.example\"",
         )?;
-        replace_in(
+        replace_between(
             dir,
             "canon.toml",
-            "voice_npub = \"\"",
-            "voice_npub = \"npub1example\"",
+            "voice_npub = \"",
+            "\n",
+            &format!("voice_npub = \"{voice}\"\n"),
         )?;
         replace_in(
             dir,
@@ -81,9 +84,22 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
     let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
     assert_eq!(donate["open"], true);
     assert_eq!(donate["rails"][0]["address"], "test-address-123");
+    assert!(
+        donate["status"]
+            .as_str()
+            .unwrap()
+            .contains("not yet signed"),
+        "giving does not claim addresses are signed before proofs exist"
+    );
 
     assert!(read(out.path(), "protocol.md").contains("wss://relay.example"));
-    assert!(read(out.path(), "colophon/index.html").contains("Published as signed events"));
+    let colophon = read(out.path(), "colophon/index.html");
+    assert!(
+        colophon.contains("Not signed yet") && colophon.contains(&voice),
+        "setting voice_npub publishes the key without claiming the canon is already signed"
+    );
+    let canon_json: Value = serde_json::from_str(&read(out.path(), "canon.json")).unwrap();
+    assert_eq!(canon_json["voice_npub"], voice);
 }
 
 #[test]
@@ -225,4 +241,25 @@ fn with_no_relays_the_choir_is_closed_and_says_so() {
         !choir.contains("id=\"latest-prayers\""),
         "a closed Choir lists nothing"
     );
+}
+
+#[test]
+fn with_no_voice_key_canon_json_omits_it() {
+    let (canon, edited) = copy_canon(|dir| {
+        replace_between(
+            dir,
+            "canon.toml",
+            "voice_npub = \"",
+            "\n",
+            "voice_npub = \"\"\n",
+        )
+    });
+    edited.expect("this test still knows where voice_npub lives");
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("a canon without a Voice key builds");
+    let canon_json: Value = serde_json::from_str(&read(out.path(), "canon.json")).unwrap();
+    assert!(canon_json.get("voice_npub").is_none());
+    let colophon = read(out.path(), "colophon/index.html");
+    assert!(colophon.contains("Not signed yet"));
+    assert!(!colophon.contains("npub1"));
 }
