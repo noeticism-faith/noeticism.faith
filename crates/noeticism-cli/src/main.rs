@@ -211,6 +211,7 @@ async fn publish(cli: &Cli, file: &Path) -> Run {
 /// Write a signed event to a file, for a key that lives on a machine with no
 /// network. `noeticism publish` sends the file from another machine.
 fn keep(file: &Path, event: &Event) -> Run {
+    ensure_parent(file)?;
     std::fs::write(file, format!("{}\n", event.as_json()))
         .map_err(|error| format!("could not write {}: {error}", file.display()))?;
     println!(
@@ -348,8 +349,20 @@ fn yes(it_is: bool) -> &'static str {
     if it_is { "yes" } else { "no" }
 }
 
+/// Create the folder a file will live in, if it does not exist yet.
+fn ensure_parent(path: &Path) -> Result<(), String> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .map_err(|error| format!("could not create {}: {error}", parent.display()))?;
+    }
+    Ok(())
+}
+
 /// Write through a neighbor file, so a reader never sees half a snapshot.
 fn write_atomically(out: &Path, text: &str) -> Result<(), String> {
+    ensure_parent(out)?;
     let temporary = out.with_extension("json.part");
     std::fs::write(&temporary, text)
         .map_err(|error| format!("could not write {}: {error}", temporary.display()))?;
@@ -466,5 +479,19 @@ mod tests {
     fn a_name_is_shortened_but_still_tells_people_apart() {
         assert_eq!(short("npub1q9x6frost"), "npub1q9x6fro...");
         assert_eq!(short("tiny"), "tiny");
+    }
+
+    #[test]
+    fn writing_a_snapshot_creates_its_parent_folder() {
+        let base = std::env::temp_dir().join(format!("noeticism-cli-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let file = base.join("nested").join("prayers.json");
+        write_atomically(&file, "{\"events\":[]}\n").expect("writes into a new folder");
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"events\":[]}\n");
+        assert!(
+            !file.with_extension("json.part").exists(),
+            "the temporary file is renamed away"
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 }
