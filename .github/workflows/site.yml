@@ -4,9 +4,11 @@
 # the check job still runs, and the publish job is skipped rather than failing.
 #
 # Every quarter of an hour the site is published again with a fresh snapshot of the
-# Choir, so the prayers on the page are never far behind the relays. GitHub starts
-# scheduled runs when it can: many are late, and some are dropped. The page also
-# refreshes on every push, and whenever "Run workflow" is pressed.
+# Choir, so the prayers on the page are never far behind the relays. A scheduled run
+# changes no code, so it runs no checks, and publishes only a commit that passed them
+# when it was pushed. GitHub starts scheduled runs when it can: many are late, and
+# some are dropped. The page also refreshes on every push, and whenever "Run
+# workflow" is pressed.
 #
 # A run publishes a whole, fresh site, or nothing. If the snapshot cannot be taken,
 # the run fails, and the live site stays exactly as it was.
@@ -26,11 +28,16 @@ permissions:
 
 concurrency:
   group: site-${{ github.ref }}
-  cancel-in-progress: true
+  # Runs wait their turn instead of cancelling each other. A scheduled run that
+  # cancelled a push run would then find no passed check to trust.
+  cancel-in-progress: false
 
 jobs:
   check:
     name: Format, lint, test
+    # A scheduled run changes no code. It skips the checks, and trusts the result
+    # that was recorded when this commit was pushed.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -41,28 +48,57 @@ jobs:
       - run: cargo test --all
 
   pages:
-    name: Is GitHub Pages switched on?
+    name: Ready to publish?
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pages: read
+      actions: read
     outputs:
       enabled: ${{ steps.ask.outputs.enabled }}
+      checked: ${{ steps.ask.outputs.checked }}
     steps:
       - id: ask
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
         run: |
-          if gh api "repos/${{ github.repository }}/pages" >/dev/null 2>&1; then
+          if gh api "repos/${REPO}/pages" >/dev/null 2>&1; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           else
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
 
+          # Whether this commit passed "Format, lint, test" in a run of its own.
+          checked=false
+          for run in $(gh api "repos/${REPO}/actions/runs?head_sha=${SHA}&event=push&per_page=5" \
+              --jq '.workflow_runs[].id'); do
+            passed=$(gh api "repos/${REPO}/actions/runs/${run}/jobs" \
+              --jq '[.jobs[] | select(.name == "Format, lint, test" and .conclusion == "success")] | length')
+            if [ "$passed" -gt 0 ]; then
+              checked=true
+            fi
+          done
+          echo "checked=${checked}" >> "$GITHUB_OUTPUT"
+
   publish:
     name: Publish to GitHub Pages
     needs: [check, pages]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master' && needs.pages.outputs.enabled == 'true'
+    # A skipped check job is trusted only on the clock, and only for a commit that
+    # passed the checks when it was pushed.
+    if: >-
+      !cancelled()
+      && github.event_name != 'pull_request'
+      && github.ref == 'refs/heads/master'
+      && needs.pages.result == 'success'
+      && needs.pages.outputs.enabled == 'true'
+      && (
+        needs.check.result == 'success'
+        || (github.event_name == 'schedule'
+            && needs.check.result == 'skipped'
+            && needs.pages.outputs.checked == 'true')
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
