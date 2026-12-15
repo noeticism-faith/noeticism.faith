@@ -147,7 +147,10 @@ impl Pool {
                     let at = self
                         .prayers
                         .iter()
-                        .position(|kept| kept.created_at < event.created_at)
+                        .position(|kept| {
+                            (kept.created_at, std::cmp::Reverse(kept.id))
+                                < (event.created_at, std::cmp::Reverse(event.id))
+                        })
                         .unwrap_or(self.prayers.len());
                     self.prayers.insert(at, event.clone());
                     self.prayers.truncate(self.cap);

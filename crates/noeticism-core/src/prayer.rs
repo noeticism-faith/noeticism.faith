@@ -248,7 +248,7 @@ pub fn read_snapshot(text: &str) -> Result<Vec<Event>, String> {
             kept.push(event);
         }
     }
-    kept.sort_by_key(|event| std::cmp::Reverse(event.created_at));
+    kept.sort_by_key(|event| (std::cmp::Reverse(event.created_at), event.id));
     Ok(kept)
 }
 
