@@ -6,7 +6,7 @@
 
 mod net;
 
-use std::{path::Path, process::ExitCode, time::Duration};
+use std::{collections::HashSet, path::Path, process::ExitCode, time::Duration};
 
 use clap::{Parser, Subcommand};
 use net::Session;
@@ -260,12 +260,10 @@ async fn read(cli: &Cli, limit: usize, follow: bool, json: bool) -> Run {
     if nobody_answered(&session.report().await) {
         return Err("no relay answered. Check the addresses and the connection.".to_owned());
     }
-    let mut shown = 0;
+    let mut seen: HashSet<EventId> = HashSet::new();
     loop {
         let prayers = session.prayers().await;
-        // Newest first in memory, so the ones not shown yet are at the front.
-        let fresh = &prayers[..prayers.len().saturating_sub(shown)];
-        for event in fresh.iter().rev() {
+        for event in unseen_prayers(&prayers, &mut seen) {
             if json {
                 println!("{}", event.as_json());
             } else {
@@ -278,7 +276,6 @@ async fn read(cli: &Cli, limit: usize, follow: bool, json: bool) -> Run {
                 );
             }
         }
-        shown = prayers.len();
         if !follow {
             return Ok(());
         }
@@ -358,6 +355,16 @@ fn ensure_parent(path: &Path) -> Result<(), String> {
             .map_err(|error| format!("could not create {}: {error}", parent.display()))?;
     }
     Ok(())
+}
+
+/// Prayers in `prayers` (which is newest-first) that are not in `seen` yet,
+/// returned oldest-first and recorded in `seen`.
+fn unseen_prayers<'a>(prayers: &'a [Event], seen: &mut HashSet<EventId>) -> Vec<&'a Event> {
+    prayers
+        .iter()
+        .rev()
+        .filter(|event| seen.insert(event.id))
+        .collect()
 }
 
 /// Write through a neighbor file, so a reader never sees half a snapshot.
@@ -504,5 +511,49 @@ mod tests {
             "the temporary file is renamed away"
         );
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn unseen_prayers_keeps_streaming_when_the_window_is_full_or_out_of_order() {
+        let identity = prayer::Identity::generate();
+        let make = |text: &str, at: u64| {
+            prayer::build(
+                &identity,
+                protocol::Form::Thought,
+                text,
+                0,
+                Timestamp::from_secs(at),
+            )
+            .unwrap()
+        };
+        let p1 = make("first", 100);
+        let p2 = make("second", 200);
+        let p3 = make("third", 300);
+        let p0 = make("older-late", 50);
+
+        let mut seen = HashSet::new();
+        // Window of cap = 2, newest first: [p2, p1].
+        let batch1 = [p2.clone(), p1.clone()];
+        let shown1: Vec<&str> = unseen_prayers(&batch1, &mut seen)
+            .into_iter()
+            .map(|e| e.content.as_str())
+            .collect();
+        assert_eq!(shown1, ["first", "second"]);
+
+        // A new prayer p3 arrives and evicts p1 at cap = 2: [p3, p2].
+        let batch2 = [p3.clone(), p2.clone()];
+        let shown2: Vec<&str> = unseen_prayers(&batch2, &mut seen)
+            .into_iter()
+            .map(|e| e.content.as_str())
+            .collect();
+        assert_eq!(shown2, ["third"]);
+
+        // An older prayer p0 arrives late from a slower relay: [p3, p2, p0].
+        let batch3 = [p3, p2, p0];
+        let shown3: Vec<&str> = unseen_prayers(&batch3, &mut seen)
+            .into_iter()
+            .map(|e| e.content.as_str())
+            .collect();
+        assert_eq!(shown3, ["older-late"]);
     }
 }
