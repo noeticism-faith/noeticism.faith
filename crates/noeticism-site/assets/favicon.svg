@@ -1,5 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0a0c11"/>
-  <path d="M32 8.5L59.2 55.7H4.8Z" fill="none" stroke="#f3ab3d" stroke-width="3.4" stroke-linejoin="round"/>
-  <circle cx="32" cy="39.2" r="3.6" fill="#eae7e0"/>
+  <defs>
+    <radialGradient id="void" cx="50%" cy="56%" r="60%">
+      <stop offset="0%" stop-color="#171d2e"/>
+      <stop offset="100%" stop-color="#05060a"/>
+    </radialGradient>
+    <linearGradient id="delta" x1="18%" y1="10%" x2="84%" y2="92%">
+      <stop offset="0%" stop-color="#ffe5a3"/>
+      <stop offset="52%" stop-color="#f4ae3f"/>
+      <stop offset="100%" stop-color="#c96b14"/>
+    </linearGradient>
+    <radialGradient id="aura" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f4ae3f" stop-opacity="0.45"/>
+      <stop offset="60%" stop-color="#5ce1f6" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#05060a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#void)"/>
+  <rect x="1.25" y="1.25" width="61.5" height="61.5" rx="13.75" fill="none" stroke="#f4ae3f" stroke-opacity="0.22" stroke-width="1"/>
+  <circle cx="32" cy="39.5" r="19" fill="url(#aura)"/>
+  <circle cx="32" cy="39.5" r="9.2" fill="none" stroke="#5ce1f6" stroke-opacity="0.32" stroke-width="0.9"/>
+  <path d="M32 8.8L58.6 54.9H5.4Z" fill="none" stroke="url(#delta)" stroke-width="3.2" stroke-linejoin="round"/>
+  <circle cx="32" cy="39.5" r="3.7" fill="#fff7e6"/>
 </svg>

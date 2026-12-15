@@ -61,7 +61,7 @@ pub fn not_found(canon: &Canon, base_url: &str, json_ld: &Value) -> Markup {
     let title = "This page is not here";
     let body = html! {
         div.wrap.page.narrow.not-found {
-            p.eyebrow { "404" }
+            p.eyebrow { (crate::pages::mark()) "404" }
             h1 { (title) }
             p.lede { "It may have moved, or it may never have existed. The creed is still where it was." }
             div.actions {
@@ -126,9 +126,10 @@ fn document(canon: &Canon, info: Head, json_ld: &Value, body: Markup) -> Markup 
                 script type="application/ld+json" { (PreEscaped(json)) }
             }
             body {
+                div.cosmos aria-hidden="true" {}
                 (navigation(name, info.slug, p))
                 main { (body) }
-                (footer(p))
+                (footer(canon, p))
             }
         }
     }
@@ -140,7 +141,8 @@ fn navigation(name: &str, slug: &str, p: &str) -> Markup {
         header.nav {
             div.nav-inner {
                 a.wordmark href=(home) aria-current=[(slug.is_empty()).then_some("page")] {
-                    (crate::pages::mark()) (name)
+                    (crate::pages::mark())
+                    span.wordmark-text { (name) }
                 }
                 nav.nav-links aria-label="Sections" {
                     @for (label, href, target) in NAV {
@@ -155,9 +157,14 @@ fn navigation(name: &str, slug: &str, p: &str) -> Markup {
     }
 }
 
-fn footer(p: &str) -> Markup {
+fn footer(canon: &Canon, p: &str) -> Markup {
+    let home = if p.is_empty() { "./" } else { p };
     html! {
         footer.footer {
+            div.wrap.footer-brand {
+                a.wordmark href=(home) { (crate::pages::mark()) (canon.meta.title) }
+                p.footer-tagline { (canon.meta.tagline) }
+            }
             div.wrap.footer-grid {
                 div {
                     h2 { "Read" }

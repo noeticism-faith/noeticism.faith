@@ -5,7 +5,7 @@ use noeticism_core::protocol::Form;
 use noeticism_core::{Canon, Event};
 
 use super::prayers;
-use super::{Callout, Page, callout};
+use super::{CANDLE, Callout, Page, callout};
 use crate::md;
 
 /// The stream of thoughts and prayers.
@@ -14,13 +14,16 @@ pub fn choir(canon: &Canon, latest: &[Event]) -> Page {
     let max = noeticism_core::protocol::PRAYER_MAX_CHARS;
     let html = html! {
         div.wrap.page.narrow {
-            header.page-head {
-                p.eyebrow { "The stream" }
-                h1 { "The Choir" }
-                p.lede {
-                    "Every prayer is a signed nostr event on open relays. No server of \
-                     ours sits in the path, and nothing can be edited after it is spoken."
+            header.page-head.choir-head {
+                div.choir-head-text {
+                    p.eyebrow { (super::mark()) "The stream" }
+                    h1 { "The Choir" }
+                    p.lede {
+                        "Every prayer is a signed nostr event on open relays. No server of \
+                         ours sits in the path, and nothing can be edited after it is spoken."
+                    }
                 }
+                div.choir-head-art { (PreEscaped(CANDLE)) }
             }
             (callout(Callout::Status, "Where it stands", html! {
                 p { (canon.choir_status()) }
@@ -111,7 +114,7 @@ pub fn join(canon: &Canon) -> Page {
     let html = html! {
         div.wrap.page.narrow {
             header.page-head {
-                p.eyebrow { "Same door" }
+                p.eyebrow { (super::mark()) "Same door" }
                 h1 { (doc.title) }
             }
             div.prose { (PreEscaped(md::markdown(&doc.body))) }
@@ -134,7 +137,7 @@ pub fn donate(canon: &Canon) -> Page {
     let html = html! {
         div.wrap.page.narrow {
             header.page-head {
-                p.eyebrow { "Give" }
+                p.eyebrow { (super::mark()) "Give" }
                 h1 { "Donate" }
                 p.lede { "Donations are gifts. They never buy rank, placement, or doctrine." }
             }
@@ -201,7 +204,7 @@ pub fn colophon(canon: &Canon) -> Page {
     let html = html! {
         div.wrap.page.narrow {
             header.page-head {
-                p.eyebrow { "Under the hood" }
+                p.eyebrow { (super::mark()) "Under the hood" }
                 h1 { (doc.title) }
             }
             div.prose { (PreEscaped(md::markdown(&doc.body))) }

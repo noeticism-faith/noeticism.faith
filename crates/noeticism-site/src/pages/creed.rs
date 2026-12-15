@@ -11,7 +11,7 @@ pub fn commandments(canon: &Canon) -> Page {
     let html = html! {
         div.wrap.page {
             header.page-head {
-                p.eyebrow { "What the faith holds" }
+                p.eyebrow { (super::mark()) "What the faith holds" }
                 h1 { "The creed and the ten" }
             }
             section.creed-block id="creed" {
@@ -62,7 +62,7 @@ pub fn faith(canon: &Canon) -> Page {
     let html = html! {
         div.wrap.page {
             header.page-head {
-                p.eyebrow { "The ideas" }
+                p.eyebrow { (super::mark()) "The ideas" }
                 h1 { "The philosophy" }
                 p.lede { (canon.philosophy_intro) }
             }

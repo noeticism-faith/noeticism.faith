@@ -45,13 +45,13 @@ pub fn full_text(canon: &Canon) -> Vec<String> {
     ]
 }
 
-/// The faith's mark: a triangle with a single point.
+/// The faith's mark: an equilateral delta with an orbital halo and centered mind-point.
 ///
-/// It is drawn in code, in the page's own color, so it is sharp at any size and
-/// right on both themes.
+/// Drawn in code in the element's own color so it stays razor-sharp at every scale
+/// and adapts across dark and light themes.
 pub fn mark() -> PreEscaped<&'static str> {
     PreEscaped(
-        r#"<svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.2L22.2 20.9H1.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="14.7" r="1.4" fill="currentColor"/></svg>"#,
+        r#"<svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle class="mark-orbit" cx="12" cy="14.7" r="4.4" fill="none" stroke="currentColor" stroke-width="0.85" stroke-opacity="0.42"/><path class="mark-delta" d="M12 2.6L22.5 20.8H1.5Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle class="mark-core" cx="12" cy="14.7" r="1.75" fill="currentColor"/></svg>"#,
     )
 }
 
@@ -100,5 +100,5 @@ pub fn callout(kind: Callout, title: &str, body: Markup) -> Markup {
     }
 }
 
-/// A candle with a flame that never quite sits still.
-pub const CANDLE: &str = r##"<svg class="candle" viewBox="0 0 120 220" aria-hidden="true" focusable="false"><defs><linearGradient id="candle-flame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.5" stop-color="#f3ab3d"/><stop offset="1" stop-color="#e2621b"/></linearGradient><radialGradient id="candle-glow" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#f3ab3d" stop-opacity="0.5"/><stop offset="1" stop-color="#f3ab3d" stop-opacity="0"/></radialGradient><linearGradient id="candle-wax" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9cdb4"/><stop offset="0.45" stop-color="#fbf4e4"/><stop offset="1" stop-color="#c9ba9d"/></linearGradient></defs><circle cx="60" cy="96" r="58" fill="url(#candle-glow)"/><path fill="url(#candle-wax)" d="M42 116h36v90a5 5 0 0 1-5 5H47a5 5 0 0 1-5-5z"/><path fill="none" stroke="#c9ba9d" stroke-width="2" d="M42 116q9 9 18 0t18 0"/><line x1="60" y1="116" x2="60" y2="100" stroke="#2a2118" stroke-width="2.6" stroke-linecap="round"/><path class="candle-flame" fill="url(#candle-flame)" d="M60 46C76 66 78 86 60 100 42 86 44 66 60 46Z"/><path class="candle-core" fill="#fff7dc" d="M60 74C67 82 67 92 60 99 53 92 53 82 60 74Z"/></svg>"##;
+/// The Vigil beacon: an architectural prism altar and sacred delta framing a living flame.
+pub const CANDLE: &str = r##"<svg class="candle" viewBox="0 0 140 240" aria-hidden="true" focusable="false"><defs><radialGradient id="vigil-halo" cx="50%" cy="42%" r="50%"><stop offset="0%" stop-color="#f4ae3f" stop-opacity="0.46"/><stop offset="52%" stop-color="#5ce1f6" stop-opacity="0.12"/><stop offset="100%" stop-color="#f4ae3f" stop-opacity="0"/></radialGradient><linearGradient id="vigil-flame" x1="50%" y1="0%" x2="50%" y2="100%"><stop offset="0%" stop-color="#fff6d6"/><stop offset="45%" stop-color="#f4ae3f"/><stop offset="100%" stop-color="#d45716"/></linearGradient><linearGradient id="vigil-prism" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#f4ae3f" stop-opacity="0.24"/><stop offset="50%" stop-color="#5ce1f6" stop-opacity="0.08"/><stop offset="100%" stop-color="#f4ae3f" stop-opacity="0.16"/></linearGradient></defs><circle cx="70" cy="88" r="64" fill="url(#vigil-halo)" class="candle-halo"/><ellipse cx="70" cy="212" rx="48" ry="10" class="vigil-ring"/><ellipse cx="70" cy="212" rx="28" ry="5.5" class="vigil-ring-inner"/><path d="M70 20L118 103H22Z" class="vigil-delta"/><circle cx="70" cy="76" r="27" class="vigil-orbit"/><path d="M48 124L70 115L92 124L86 210L70 216L54 210Z" fill="url(#vigil-prism)" class="vigil-monolith"/><line x1="70" y1="115" x2="70" y2="216" class="vigil-ridge"/><path d="M48 124L70 132L92 124" class="vigil-crown"/><line x1="70" y1="115" x2="70" y2="101" class="vigil-wick"/><path class="candle-aura" fill="#f4ae3f" fill-opacity="0.22" d="M70 32C94 58 96 86 70 105C44 86 46 58 70 32Z"/><path class="candle-flame" fill="url(#vigil-flame)" d="M70 43C87 64 89 86 70 102C51 86 53 64 70 43Z"/><path class="candle-core" fill="#fff9ea" d="M70 70C78 79 78 91 70 100C62 91 62 79 70 70Z"/><circle cx="70" cy="34" r="1.6" class="spark s1"/><circle cx="63" cy="26" r="1.2" class="spark s2"/><circle cx="77" cy="22" r="1.3" class="spark s3"/></svg>"##;
