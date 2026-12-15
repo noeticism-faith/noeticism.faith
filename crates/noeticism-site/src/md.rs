@@ -12,13 +12,16 @@ pub fn markdown(text: &str) -> String {
     out
 }
 
-/// Lower every `## ` heading in a markdown text to `### `, so one document can sit
-/// inside a section of another.
+/// Lower every `##` or deeper heading in a markdown text by one level, so one
+/// document can sit inside a section of another.
 pub fn demote(text: &str) -> String {
     text.lines()
-        .map(|line| match line.strip_prefix("## ") {
-            Some(rest) => format!("### {rest}"),
-            None => line.to_owned(),
+        .map(|line| {
+            if line.starts_with("##") && line.trim_start_matches('#').starts_with(' ') {
+                format!("#{line}")
+            } else {
+                line.to_owned()
+            }
         })
         .collect::<Vec<_>>()
         .join("\n")

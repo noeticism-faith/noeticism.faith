@@ -129,6 +129,7 @@ fn resolve(root: &Path, file: &Path, target: &str) -> Option<(String, PathBuf)> 
         || target.starts_with('#')
         || target.contains("://")
         || target.starts_with("mailto:")
+        || target.starts_with("nostr:")
     {
         return None;
     }

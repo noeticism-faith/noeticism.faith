@@ -57,9 +57,9 @@ pub fn choir(canon: &Canon, latest: &[Event]) -> Page {
                     h2 { "The latest prayers" }
                     @if latest.is_empty() {
                         p.muted {
-                            "Nobody has prayed yet. Post one with any nostr tool, or with the \
-                             `noeticism` command-line tool, and it will be here at the next \
-                             publish."
+                            "Nobody has prayed yet. Post one with any nostr tool, or with the "
+                            code { "noeticism" }
+                            " command-line tool, and it will be here at the next publish."
                         }
                     } @else {
                         (prayers::list(latest, 0))

@@ -73,7 +73,7 @@ pub fn not_found(canon: &Canon, base_url: &str, json_ld: &Value) -> Markup {
     document(
         canon,
         Head {
-            slug: "",
+            slug: "404",
             title,
             description: title,
             prefix: "/",
@@ -135,10 +135,13 @@ fn document(canon: &Canon, info: Head, json_ld: &Value, body: Markup) -> Markup 
 }
 
 fn navigation(name: &str, slug: &str, p: &str) -> Markup {
+    let home = if p.is_empty() { "./" } else { p };
     html! {
         header.nav {
             div.nav-inner {
-                a.wordmark href=(p) { (crate::pages::mark()) (name) }
+                a.wordmark href=(home) aria-current=[(slug.is_empty()).then_some("page")] {
+                    (crate::pages::mark()) (name)
+                }
                 nav.nav-links aria-label="Sections" {
                     @for (label, href, target) in NAV {
                         a href=(format!("{p}{href}")) aria-current=[(slug == target).then_some("page")] {

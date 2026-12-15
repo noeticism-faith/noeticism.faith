@@ -5,7 +5,7 @@ mod creed;
 mod home;
 pub mod prayers;
 
-use maud::{Markup, html};
+use maud::{Markup, PreEscaped, html};
 use noeticism_core::{Canon, Event};
 
 /// One page of the site.
@@ -49,13 +49,10 @@ pub fn full_text(canon: &Canon) -> Vec<String> {
 ///
 /// It is drawn in code, in the page's own color, so it is sharp at any size and
 /// right on both themes.
-pub fn mark() -> Markup {
-    html! {
-        svg.mark viewBox="0 0 24 24" aria-hidden="true" focusable="false" {
-            path d="M12 3.2L22.2 20.9H1.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round";
-            circle cx="12" cy="14.7" r="1.4" fill="currentColor";
-        }
-    }
+pub fn mark() -> PreEscaped<&'static str> {
+    PreEscaped(
+        r#"<svg class="mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3.2L22.2 20.9H1.8Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="12" cy="14.7" r="1.4" fill="currentColor"/></svg>"#,
+    )
 }
 
 /// What a callout is telling the reader.

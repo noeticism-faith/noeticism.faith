@@ -163,6 +163,15 @@ fn no_tag_repeats_an_attribute_and_no_marker_is_left() {
             continue;
         }
         for tag in opening_tags(&text) {
+            let tag_name = tag.split_whitespace().next().unwrap_or("");
+            assert!(
+                !matches!(
+                    tag_name,
+                    "path" | "circle" | "ellipse" | "line" | "rect" | "polygon" | "stop"
+                ),
+                "{} has an unclosed SVG shape <{tag}>; close it with /> so sibling shapes are not nested inside it",
+                file.display()
+            );
             let names = attribute_names(tag);
             attributes_seen += names.len();
             let mut sorted = names.clone();
