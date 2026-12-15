@@ -235,16 +235,16 @@ async fn send(cli: &Cli, event: Event) -> Run {
         for gone in &outcome.unreachable {
             why.push_str(&format!(" {gone}."));
         }
-        let left = outcome.listening - outcome.refusals.len();
         return Err(format!(
-            "{why} {} refused, and {left} never answered.",
-            outcome.refusals.len()
+            "{why} {} refused, and {} never answered.",
+            outcome.refusals.len(),
+            outcome.silent
         ));
     }
     println!(
         "Posted to {} of {} relays.\nid  {}\nurl nostr:{}",
         outcome.confirmed,
-        outcome.listening,
+        outcome.total,
         event.id.to_hex(),
         prayer::address_of(&event)
     );
@@ -363,7 +363,12 @@ fn ensure_parent(path: &Path) -> Result<(), String> {
 /// Write through a neighbor file, so a reader never sees half a snapshot.
 fn write_atomically(out: &Path, text: &str) -> Result<(), String> {
     ensure_parent(out)?;
-    let temporary = out.with_extension("json.part");
+    let mut name = out
+        .file_name()
+        .ok_or_else(|| format!("{} is not a file path", out.display()))?
+        .to_os_string();
+    name.push(".part");
+    let temporary = out.with_file_name(name);
     std::fs::write(&temporary, text)
         .map_err(|error| format!("could not write {}: {error}", temporary.display()))?;
     std::fs::rename(&temporary, out)
@@ -374,13 +379,19 @@ fn nobody_answered(report: &[noeticism_core::pool::RelayReport]) -> bool {
     report.iter().all(|relay| relay.state == RelayState::Closed)
 }
 
-/// The relays to talk to: the ones asked for, or the faith's own.
+/// The relays to talk to: the ones asked for, or the faith's own, each once.
 fn relays_of(cli: &Cli) -> Result<Vec<String>, String> {
-    let chosen = if cli.relay.is_empty() {
+    let raw = if cli.relay.is_empty() {
         default_relays()
     } else {
         cli.relay.clone()
     };
+    let mut chosen = Vec::with_capacity(raw.len());
+    for url in raw {
+        if !chosen.contains(&url) {
+            chosen.push(url);
+        }
+    }
     if chosen.is_empty() {
         return Err(
             "no relay to talk to. The faith's relays are not up yet, so pass --relay wss://..."

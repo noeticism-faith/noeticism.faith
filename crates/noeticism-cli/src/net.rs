@@ -27,13 +27,15 @@ pub struct Session {
 /// What came of sending an event.
 #[derive(Debug, Clone)]
 pub struct Outcome {
+    /// How many relays were asked.
+    pub total: usize,
     /// Relays that said yes.
     pub confirmed: usize,
-    /// Relays still connected, which includes the ones that have not answered.
-    pub listening: usize,
+    /// Relays that connected and neither accepted, refused, nor closed in time.
+    pub silent: usize,
     /// Why a relay said no, one line each.
     pub refusals: Vec<String>,
-    /// Relays that could not be reached, with the reason, one line each.
+    /// Relays that could not be reached or closed without answering, with the reason.
     pub unreachable: Vec<String>,
 }
 
@@ -82,29 +84,39 @@ impl Session {
         }
         self.wait_until(
             |pool| {
-                let confirmed = pool.confirmed_by(&event.id);
-                let answered = confirmed + pool.refusals(&event.id).len();
-                confirmed > 0 && answered >= self.live_relays(pool)
+                pool.report().iter().all(|relay| {
+                    relay.state == RelayState::Closed
+                        || pool.took(&relay.url, &event.id)
+                        || pool.refused(&relay.url, &event.id)
+                })
             },
             wait,
         )
         .await;
         let pool = self.pool.lock().await;
-        let unreachable = pool
-            .report()
-            .iter()
-            .filter(|relay| relay.state == RelayState::Closed)
-            .map(|relay| {
-                format!(
+        let report = pool.report();
+        let mut unreachable = Vec::new();
+        let mut silent = 0;
+        for relay in &report {
+            if pool.took(&relay.url, &event.id) || pool.refused(&relay.url, &event.id) {
+                continue;
+            }
+            match relay.state {
+                RelayState::Closed => unreachable.push(format!(
                     "{}: {}",
                     relay.url,
                     relay.notice.as_deref().unwrap_or("gone")
-                )
-            })
-            .collect();
+                )),
+                RelayState::Pending => {
+                    unreachable.push(format!("{}: took too long to connect", relay.url))
+                }
+                RelayState::Open | RelayState::Done => silent += 1,
+            }
+        }
         Outcome {
+            total: report.len(),
             confirmed: pool.confirmed_by(&event.id),
-            listening: self.live_relays(&pool),
+            silent,
             refusals: pool.refusals(&event.id),
             unreachable,
         }
@@ -142,14 +154,6 @@ impl Session {
         tokio::pin!(changed);
         changed.as_mut().enable();
         tokio::time::timeout(wait, changed).await.is_ok()
-    }
-
-    /// Relays that took a connection and have not gone away.
-    fn live_relays(&self, pool: &Pool) -> usize {
-        pool.report()
-            .iter()
-            .filter(|relay| matches!(relay.state, RelayState::Open | RelayState::Done))
-            .count()
     }
 
     /// Wait until `ready` holds, or `wait` passes. Returns what `ready` says at the end.

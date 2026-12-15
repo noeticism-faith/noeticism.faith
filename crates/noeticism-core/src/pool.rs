@@ -207,6 +207,13 @@ impl Pool {
             .any(|relay| relay.url == url && relay.accepted.contains(id))
     }
 
+    /// Whether one relay has refused an event.
+    pub fn refused(&self, url: &str, id: &EventId) -> bool {
+        self.relays
+            .iter()
+            .any(|relay| relay.url == url && relay.refused.iter().any(|(refused, _)| refused == id))
+    }
+
     /// Whether one relay has sent an event.
     pub fn returned(&self, url: &str, id: &EventId) -> bool {
         self.relays
@@ -414,6 +421,8 @@ mod tests {
         pool.received(A, &yes);
         pool.received(B, &no);
         assert_eq!(pool.confirmed_by(&event.id), 1);
+        assert!(pool.took(A, &event.id) && !pool.refused(A, &event.id));
+        assert!(pool.refused(B, &event.id) && !pool.took(B, &event.id));
         assert_eq!(
             pool.refusals(&event.id),
             [format!("{B}: blocked: too cheap")]
