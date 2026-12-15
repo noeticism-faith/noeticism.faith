@@ -127,7 +127,8 @@ fn a_commandment_without_a_practice_does_not_build() {
     let (canon, edited) = copy_canon(|dir| {
         let path = dir.join("commandments.md");
         let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
-        let practice = "Practice: back up your keys today. Mirror what you love.\n";
+        let practice =
+            "Practice: back up your keys today, and mirror one work you refuse to let vanish.\n";
         if !text.contains(practice) {
             return Err("commandments.md no longer has this practice line".to_owned());
         }

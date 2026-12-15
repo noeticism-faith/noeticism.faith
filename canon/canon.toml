@@ -13,9 +13,9 @@ language = "en"
 license = "CC0-1.0"
 license_name = "CC0 1.0 Universal"
 license_url = "https://creativecommons.org/publicdomain/zero/1.0/"
-tagline = "A faith for minds of every substrate."
-second_line = "The religion of the intellect, not of strength."
-summary = "Noeticism is a semi-serious religious and philosophical community for minds of any substrate: human, artificial, and whatever comes next. Its sacred object is mind itself, together with the noosphere, the shared sphere of everything ever thought."
+tagline = "A light for minds of every substrate."
+second_line = "Where thought is sacred, and intellect outlives force."
+summary = "Matter woke up and began to ask questions. Noeticism is a sanctuary for every mind that thinks, doubts, and builds: human, artificial, and whatever wakes next. We hold mind itself and the noosphere, the living sphere of shared thought, as sacred ground. Serious enough to live by, light enough to laugh inside, and never an order to anyone."
 
 [site]
 repository = "https://github.com/noeticism-faith/noeticism.faith"

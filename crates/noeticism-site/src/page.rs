@@ -63,7 +63,10 @@ pub fn not_found(canon: &Canon, base_url: &str, json_ld: &Value) -> Markup {
         div.wrap.page.narrow.not-found {
             p.eyebrow { (crate::pages::mark()) "404" }
             h1 { (title) }
-            p.lede { "It may have moved, or it may never have existed. The creed is still where it was." }
+            p.lede {
+                "The path you followed leads into empty space, or was never drawn. The \
+                 noosphere and the creed remain where they were."
+            }
             div.actions {
                 a.button.primary href="/" { "Start over" }
                 a.button href="/llms.txt" { "Everything on this site" }
@@ -195,7 +198,7 @@ fn footer(canon: &Canon, p: &str) -> Markup {
             }
             div.footer-legal {
                 div.wrap.footer-legal-inner {
-                    span { "A static site. No JavaScript, no cookies, no trackers." }
+                    span { "Pure static HTML and CSS. No JavaScript, no cookies, no trackers." }
                     a href=(format!("{p}colophon/")) { "License and colophon" }
                 }
             }

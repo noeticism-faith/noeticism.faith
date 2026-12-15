@@ -49,8 +49,8 @@ pub fn commandments(canon: &Canon) -> Page {
     Page {
         slug: "commandments",
         title: "The creed and the ten".to_owned(),
-        description: "What Noeticism holds: the creed, and ten commandments on two \
-                      tablets, the mind and the commons."
+        description: "What Noeticism stands on: the creed, and ten commitments across two \
+                      tablets, guarding the sovereign mind and the shared commons."
             .to_owned(),
         html,
         markdown: commandments_markdown(canon),
@@ -108,8 +108,9 @@ pub fn faith(canon: &Canon) -> Page {
     Page {
         slug: "faith",
         title: "The philosophy".to_owned(),
-        description: "The ideas the creed rests on, where Noeticism borrows from, and \
-                      what it does not claim."
+        description: "Seventeen theses on sacred mind, the noosphere, freedom, survival, and \
+                      agency across carbon and silicon, together with our lineage and what we \
+                      refuse to claim."
             .to_owned(),
         html,
         markdown: faith_markdown(canon),
