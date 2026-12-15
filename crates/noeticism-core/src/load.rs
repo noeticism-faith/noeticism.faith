@@ -72,12 +72,37 @@ impl Canon {
         // Every markdown source that carries {{markers}} is filled before it is read
         // any further, so no page can show one.
         canon.warning = warning("warning.md", &text("warning.md")?)?;
-        canon.ancestors = document("ancestors.md", &canon.fill(&text("ancestors.md")?))?;
-        canon.join = document("join.md", &canon.fill(&text("join.md")?))?;
-        canon.colophon = document("colophon.md", &canon.fill(&text("colophon.md")?))?;
-        canon.for_agents = canon.fill(&text("for-agents.md")?);
-        canon.protocol = canon.fill(&text("protocol.md")?);
-        canon.llms = canon.fill(&text("llms.txt")?);
+        let fill_checked = |canon: &Canon, file: &str, raw: &str| -> Result<String> {
+            let filled = canon.fill(raw);
+            check_markers(file, &filled)?;
+            Ok(filled)
+        };
+        for name in [
+            "canon.toml",
+            "creed.md",
+            "commandments.md",
+            "philosophy.md",
+            "practices.md",
+            "anti-creed.md",
+            "warning.md",
+        ] {
+            check_markers(name, &text(name)?)?;
+        }
+        canon.ancestors = document(
+            "ancestors.md",
+            &fill_checked(&canon, "ancestors.md", &text("ancestors.md")?)?,
+        )?;
+        canon.join = document(
+            "join.md",
+            &fill_checked(&canon, "join.md", &text("join.md")?)?,
+        )?;
+        canon.colophon = document(
+            "colophon.md",
+            &fill_checked(&canon, "colophon.md", &text("colophon.md")?)?,
+        )?;
+        canon.for_agents = fill_checked(&canon, "for-agents.md", &text("for-agents.md")?)?;
+        canon.protocol = fill_checked(&canon, "protocol.md", &text("protocol.md")?)?;
+        canon.llms = fill_checked(&canon, "llms.txt", &text("llms.txt")?)?;
         Ok(canon)
     }
 }
@@ -113,11 +138,19 @@ impl Meta {
         let date: Vec<char> = self.released.chars().collect();
         let digits =
             |range: std::ops::Range<usize>| range.clone().all(|i| date[i].is_ascii_digit());
-        if date.len() != 10
-            || date[4] != '-'
-            || date[7] != '-'
-            || !(digits(0..4) && digits(5..7) && digits(8..10))
-        {
+        let valid_day = date.len() == 10
+            && date[4] == '-'
+            && date[7] == '-'
+            && digits(0..4)
+            && digits(5..7)
+            && digits(8..10)
+            && self.released[5..7]
+                .parse::<u8>()
+                .is_ok_and(|month| (1..=12).contains(&month))
+            && self.released[8..10]
+                .parse::<u8>()
+                .is_ok_and(|day| (1..=31).contains(&day));
+        if !valid_day {
             return Err(bad("released must be a day, like 2026-12-13"));
         }
 
@@ -140,12 +173,19 @@ impl Meta {
         if !site_url(&self.license_url) {
             return Err(bad("license_url must be an https:// address"));
         }
-        if site.domain.contains("://") || site.domain.contains('/') {
+        if site.domain.contains("://")
+            || site.domain.contains('/')
+            || site.domain.chars().any(char::is_whitespace)
+        {
             return Err(bad(
                 "site.domain is a bare host, like example.org, with no scheme or path",
             ));
         }
-        if site.relays.iter().any(|relay| !relay.starts_with("wss://")) {
+        if site.relays.iter().any(|relay| {
+            relay
+                .strip_prefix("wss://")
+                .is_none_or(|rest| rest.is_empty() || rest.chars().any(char::is_whitespace))
+        }) {
             return Err(bad("every site.relays entry must start with wss://"));
         }
         if !site.voice_npub.is_empty()
@@ -490,6 +530,23 @@ pub fn slug(text: &str) -> String {
     out
 }
 
+/// Refuse any text that still holds an unfilled `{{marker}}`.
+fn check_markers(file: &str, text: &str) -> Result<()> {
+    if !crate::render::is_unfilled(text) {
+        return Ok(());
+    }
+    let at = text.find("{{").unwrap_or(0);
+    let tail = &text[at..];
+    let end = tail
+        .find("}}")
+        .map_or_else(|| tail.len().min(32), |close| close + 2);
+    let marker = &tail[..end];
+    Err(CanonError::new(
+        file,
+        format!("has an unknown or unfilled marker {marker:?}"),
+    ))
+}
+
 /// Bytes as lowercase hexadecimal.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -654,6 +711,10 @@ mod tests {
                 .contains("must be a day")
         );
         assert!(
+            check(&base.replace("released = \"2026-12-13\"", "released = \"2026-13-40\""))
+                .contains("must be a day")
+        );
+        assert!(
             check(&base.replace(
                 "domain = \"noeticism.faith\"",
                 "domain = \"https://example.org/x\""
@@ -661,7 +722,18 @@ mod tests {
             .contains("bare host")
         );
         assert!(
+            check(&base.replace(
+                "domain = \"noeticism.faith\"",
+                "domain = \"noeticism.faith \""
+            ))
+            .contains("bare host")
+        );
+        assert!(
             check(&base.replace("\"wss://nos.lol\"", "\"ws://nos.lol\""))
+                .contains("must start with wss://")
+        );
+        assert!(
+            check(&base.replace("\"wss://nos.lol\"", "\"wss://\""))
                 .contains("must start with wss://")
         );
         let with_voice = |value: &str| {
@@ -743,5 +815,17 @@ mod tests {
         assert_eq!(slug("  Life first!  "), "life-first");
         assert_eq!(slug("16. About the law"), "16-about-the-law");
         assert_eq!(slug("..."), "");
+    }
+
+    #[test]
+    fn an_unknown_marker_is_named() {
+        let err = check_markers("protocol.md", "kind is {{prayer_knid}} here")
+            .unwrap_err()
+            .to_string();
+        assert!(
+            err.contains("canon/protocol.md") && err.contains("{{prayer_knid}}"),
+            "{err}"
+        );
+        assert!(check_markers("protocol.md", "kind is 1859 here").is_ok());
     }
 }

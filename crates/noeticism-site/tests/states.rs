@@ -263,3 +263,28 @@ fn with_no_voice_key_canon_json_omits_it() {
     assert!(colophon.contains("Not signed yet"));
     assert!(!colophon.contains("npub1"));
 }
+
+#[test]
+fn a_misspelled_marker_fails_the_build() {
+    let (canon, edited) = copy_canon(|dir| {
+        replace_in(
+            dir,
+            "protocol.md",
+            "{{prayer_kind}}",
+            "{{prayer_kind_typo}}",
+        )
+    });
+    edited.expect("this test still knows where prayer_kind is used");
+    let out = tempfile::tempdir().unwrap();
+    let error = noeticism_site::build(canon.path(), out.path())
+        .expect_err("a misspelled marker must fail the build")
+        .to_string();
+    assert!(
+        error.contains("canon/protocol.md") && error.contains("{{prayer_kind_typo}}"),
+        "the error names the file and the misspelled marker: {error}"
+    );
+    assert!(
+        !out.path().join("index.html").exists(),
+        "nothing was published"
+    );
+}
