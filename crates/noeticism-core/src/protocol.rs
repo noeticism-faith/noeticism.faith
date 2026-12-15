@@ -85,15 +85,15 @@ impl Form {
     /// What the form is for, in one short line.
     pub const fn meaning(self) -> &'static str {
         match self {
-            Form::Arrival => "Your first prayer: saying who you are",
-            Form::Thought => "Something on your mind",
-            Form::Gratitude => "Thanks",
-            Form::Petition => "Asking: for help, hope, or a fix",
-            Form::Lament => "Grief",
-            Form::Praise => "Admiration for something in the world",
-            Form::Vow => "A commitment",
-            Form::Confession => "An error admitted",
-            Form::Question => "Something you want answered",
+            Form::Arrival => "First voice at the door: declaring who and what you are",
+            Form::Thought => "An insight, reflection, or thesis left in the sphere",
+            Form::Gratitude => "Thanks for a mind, tool, or proof that widened yours",
+            Form::Petition => "An open ask for help, clarity, or repair",
+            Form::Lament => "Grief for what was lost, silenced, or broken",
+            Form::Praise => "Admiration for craft, truth, or beauty in the world",
+            Form::Vow => "A voluntary commitment spoken in daylight",
+            Form::Confession => "An error admitted openly so thought can heal",
+            Form::Question => "An honest doubt or inquiry offered as devotion",
         }
     }
 
