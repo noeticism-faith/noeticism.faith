@@ -1789,9 +1789,23 @@ h4 {
   text-decoration: none;
 }
 
+.prayer-meta a.prayer-author.named {
+  color: var(--text);
+}
+
 .prayer-meta a:hover {
   color: var(--signal);
   text-decoration: underline;
+}
+
+.prayer-mind {
+  color: var(--muted);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.08rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-hi);
+  background: var(--panel);
 }
 
 .choir-prayers {

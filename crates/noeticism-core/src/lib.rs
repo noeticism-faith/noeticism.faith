@@ -18,6 +18,7 @@ pub use canon::{
 pub use load::{load_meta, slug};
 /// The event type the whole crate speaks.
 pub use nostr::event::Event;
+pub use prayer::{AuthorProfile, Snapshot};
 pub use render::{forms_table, is_unfilled};
 
 /// The relays the faith's own tools use.

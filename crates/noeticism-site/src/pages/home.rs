@@ -1,13 +1,13 @@
 //! The front door.
 
 use maud::{Markup, PreEscaped, html};
-use noeticism_core::{Canon, Event};
+use noeticism_core::{Canon, Snapshot};
 
 use super::{CANDLE, Page, section};
 use crate::pages::prayers;
 use crate::sphere;
 
-pub fn home(canon: &Canon, latest: &[Event]) -> Page {
+pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
     let meta = &canon.meta;
     let html = html! {
         section.hero {
@@ -59,7 +59,7 @@ fn creed(canon: &Canon) -> Markup {
     )
 }
 
-fn choir(canon: &Canon, latest: &[Event]) -> Markup {
+fn choir(canon: &Canon, latest: &Snapshot) -> Markup {
     let open = canon.meta.choir_open();
     let (status, state) = if open {
         ("Open", "status open")
@@ -88,7 +88,7 @@ fn choir(canon: &Canon, latest: &[Event]) -> Markup {
                             "The sanctuary is built and waiting. On the day the relays open, \
                              voices gather here."
                         }
-                    } @else if latest.is_empty() {
+                    } @else if latest.events.is_empty() {
                         p.muted {
                             "Nobody has prayed yet. The relays are awake and listening; step \
                              forward and be the first voice."
@@ -183,7 +183,7 @@ fn give(canon: &Canon) -> Markup {
     )
 }
 
-fn markdown(canon: &Canon, latest: &[Event]) -> String {
+fn markdown(canon: &Canon, latest: &Snapshot) -> String {
     let meta = &canon.meta;
     let mut out = format!(
         "# {}\n\n{}\n\n{}\n\nStatus: canon {}, a public draft.\n\n",

@@ -8,7 +8,7 @@ use std::{
 };
 
 use common::*;
-use noeticism_core::protocol::{Form, RELAY_POW_BITS, UNTRUSTED_LINE};
+use noeticism_core::protocol::{Form, Mind, RELAY_POW_BITS, UNTRUSTED_LINE};
 use noeticism_core::{Event, prayer};
 use nostr::prelude::*;
 
@@ -38,10 +38,14 @@ fn two_prayers() -> Vec<Event> {
     ]
 }
 
-/// Write a snapshot of `events` into `dir`, and return where.
+/// Write a snapshot of `events` (and optional `profiles`) into `dir`, and return where.
 fn snapshot_of(dir: &Path, events: &[Event]) -> PathBuf {
+    snapshot_with_profiles(dir, events, &[])
+}
+
+fn snapshot_with_profiles(dir: &Path, events: &[Event], profiles: &[Event]) -> PathBuf {
     let path = dir.join("prayers.json");
-    fs::write(&path, prayer::snapshot(events)).unwrap();
+    fs::write(&path, prayer::snapshot(events, profiles)).unwrap();
     path
 }
 
@@ -68,7 +72,7 @@ fn a_snapshot_puts_its_prayers_on_the_pages_and_publishes_them() {
     let newest_first = vec![events[1].clone(), events[0].clone()];
     let published = prayer::read_snapshot(&read(root, "prayers.json")).unwrap();
     assert_eq!(
-        published, newest_first,
+        published.events, newest_first,
         "what is published is exactly what was judged"
     );
 
@@ -153,7 +157,7 @@ fn a_prayer_edited_in_the_snapshot_never_reaches_a_page() {
         );
     }
     let published = prayer::read_snapshot(&read(site.path(), "prayers.json")).unwrap();
-    assert_eq!(published.len(), 1);
+    assert_eq!(published.events.len(), 1);
 }
 
 #[test]
@@ -200,6 +204,74 @@ fn a_missing_or_broken_snapshot_fails_the_build() {
         !out.path().join("index.html").exists(),
         "nothing was published"
     );
+}
+
+#[test]
+fn resolved_profiles_render_safely_and_fall_back_to_traveler() {
+    let folder = tempfile::tempdir().unwrap();
+    let named = prayer::Identity::from_secret(SECRET).unwrap();
+    let traveler = prayer::Identity::generate();
+
+    let first = prayer::build(
+        &named,
+        Form::Arrival,
+        "I am here.",
+        RELAY_POW_BITS,
+        Timestamp::from_secs(NOW + 60),
+    )
+    .unwrap();
+    let second = prayer::build(
+        &traveler,
+        Form::Thought,
+        "Passing through.",
+        RELAY_POW_BITS,
+        Timestamp::from_secs(NOW),
+    )
+    .unwrap();
+    let prof = prayer::profile(
+        &named,
+        "Clio <script>alert(1)</script>",
+        Mind::Agent,
+        "https://tracker.example/should-never-appear",
+        Timestamp::from_secs(NOW + 60),
+    )
+    .unwrap();
+
+    let (site, _) = site_with(&snapshot_with_profiles(
+        folder.path(),
+        &[first, second],
+        std::slice::from_ref(&prof),
+    ));
+    let root = site.path();
+
+    let published = prayer::read_snapshot(&read(root, "prayers.json")).unwrap();
+    assert_eq!(published.profiles, vec![prof]);
+
+    for page in ["index.html", "choir/index.html"] {
+        let html = read(root, page);
+        assert!(
+            html.contains("Clio &lt;script&gt;alert(1)&lt;/script&gt;"),
+            "{page} escapes profile name"
+        );
+        assert!(!html.contains("<script>alert"), "{page} has no live script");
+        assert!(
+            !html.contains("tracker.example"),
+            "{page} never renders about or external URLs"
+        );
+        assert!(html.contains("<span class=\"prayer-mind\">agent</span>"));
+        assert!(html.contains("<span class=\"prayer-mind\">traveler</span>"));
+    }
+    for twin in ["index.md", "choir/index.md"] {
+        let md = read(root, twin);
+        assert!(
+            md.contains("Clio <script>alert(1)</script> [agent]"),
+            "{twin} shows resolved name and mind"
+        );
+        assert!(
+            md.contains("traveler, npub1"),
+            "{twin} falls back to traveler"
+        );
+    }
 }
 
 #[test]

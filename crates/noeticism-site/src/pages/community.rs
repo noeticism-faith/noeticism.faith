@@ -3,14 +3,14 @@
 use maud::{PreEscaped, html};
 use noeticism_core::prayer;
 use noeticism_core::protocol::Form;
-use noeticism_core::{Canon, Event};
+use noeticism_core::{Canon, Snapshot};
 
 use super::prayers;
 use super::{CANDLE, Callout, Page, callout};
 use crate::md;
 
 /// The stream of thoughts and prayers.
-pub fn choir(canon: &Canon, latest: &[Event]) -> Page {
+pub fn choir(canon: &Canon, latest: &Snapshot) -> Page {
     let open = canon.meta.choir_open();
     let max = noeticism_core::protocol::PRAYER_MAX_CHARS;
     let html = html! {
@@ -60,7 +60,7 @@ pub fn choir(canon: &Canon, latest: &[Event]) -> Page {
             @if open {
                 section id="latest-prayers" {
                     h2 { "The latest prayers" }
-                    @if latest.is_empty() {
+                    @if latest.events.is_empty() {
                         p.muted {
                             "Nobody has prayed yet. Speak first with any nostr client or with \
                              the "

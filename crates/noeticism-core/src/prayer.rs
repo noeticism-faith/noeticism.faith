@@ -4,14 +4,15 @@
 //! the event, and is the same code in every reader: the command-line tool, the
 //! snapshot, and the page. A prayer that is not accepted here is not shown anywhere.
 
+use std::collections::{BTreeMap, HashSet};
 use std::num::NonZeroU8;
 
 use nostr::prelude::*;
 
 use crate::canon::Rail;
 use crate::protocol::{
-    DONATIONS_KIND, FORM_TAG, Form, Mind, PAYTO_TAG, PRAYER_KIND, PRAYER_MAX_CHARS, RELAY_POW_BITS,
-    TOPIC_TAG,
+    DONATIONS_KIND, FORM_TAG, Form, Mind, PAYTO_TAG, PRAYER_KIND, PRAYER_MAX_CHARS,
+    PROFILE_NAME_MAX_CHARS, RELAY_POW_BITS, TOPIC_TAG,
 };
 
 /// A key pair. On this network it is a whole name: nobody issues it, and nobody can
@@ -272,6 +273,118 @@ pub fn author_of(event: &Event) -> String {
         .unwrap_or_else(|_| event.pubkey.to_hex())
 }
 
+/// What the Choir shows about a prayer's author, parsed from a verified kind 0 event.
+///
+/// All fields are self-declared and untrusted. External media fields like `picture` are
+/// ignored on purpose so static pages never make third-party requests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorProfile {
+    pub name: Option<String>,
+    pub mind: Option<Mind>,
+}
+
+/// A verified snapshot of the Choir: prayers newest first, plus the newest verified
+/// kind 0 profile event seen for each prayer author.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Snapshot {
+    pub events: Vec<Event>,
+    pub profiles: Vec<Event>,
+}
+
+impl Snapshot {
+    /// Parsed profiles keyed by author public key.
+    pub fn profiles_by_author(&self) -> BTreeMap<PublicKey, AuthorProfile> {
+        let mut out = BTreeMap::new();
+        for event in &self.profiles {
+            if let Some(parsed) = parse_profile(event) {
+                out.insert(event.pubkey, parsed);
+            }
+        }
+        out
+    }
+}
+
+/// Whether `event` is a validly signed nostr profile (kind 0) carrying a JSON object.
+///
+/// Profiles do not require proof of work so existing nostr identities resolve cleanly;
+/// spam is gated at the prayer layer because profiles are only fetched for authors who
+/// have an accepted prayer.
+pub fn accept_profile(event: &Event) -> bool {
+    if event.kind != Kind::Metadata {
+        return false;
+    }
+    if event.verify().is_err() {
+        return false;
+    }
+    serde_json::from_str::<serde_json::Value>(&event.content).is_ok_and(|value| value.is_object())
+}
+
+/// Extract display name and declared mind from a verified kind 0 profile event.
+///
+/// Prefers `display_name` when non-empty (standard NIP-24), falling back to `name`
+/// (which `noeticism profile` sets). Names are flattened to single-line plain text and
+/// capped at [`PROFILE_NAME_MAX_CHARS`] characters.
+pub fn parse_profile(event: &Event) -> Option<AuthorProfile> {
+    if !accept_profile(event) {
+        return None;
+    }
+    let body: serde_json::Value = serde_json::from_str(&event.content).ok()?;
+    let raw_name = body
+        .get("display_name")
+        .and_then(|value| value.as_str())
+        .and_then(sanitize_name)
+        .or_else(|| {
+            body.get("name")
+                .and_then(|value| value.as_str())
+                .and_then(sanitize_name)
+        });
+    let mind = body
+        .get("noeticism")
+        .and_then(|value| value.get("mind"))
+        .and_then(|value| value.as_str())
+        .and_then(Mind::from_name);
+    Some(AuthorProfile {
+        name: raw_name,
+        mind,
+    })
+}
+
+/// Whether `candidate` replaces `current` under NIP-01 replaceable event rules.
+///
+/// Newer `created_at` wins; timestamp ties break deterministically by smaller event id.
+pub(crate) fn replaces(candidate: &Event, current: &Event) -> bool {
+    (candidate.created_at, std::cmp::Reverse(candidate.id))
+        > (current.created_at, std::cmp::Reverse(current.id))
+}
+
+/// Ask relays for the kind 0 profile events of `authors`.
+pub fn profile_filter(authors: impl IntoIterator<Item = PublicKey>) -> Filter {
+    Filter::new().kinds([Kind::Metadata]).authors(authors)
+}
+
+/// Flatten a profile display name into single-line plain text within the length cap.
+fn sanitize_name(raw: &str) -> Option<String> {
+    let mut clean = String::new();
+    let mut in_space = true;
+    for ch in raw.chars() {
+        if ch.is_whitespace() {
+            if !in_space {
+                clean.push(' ');
+                in_space = true;
+            }
+        } else if !ch.is_control() {
+            clean.push(ch);
+            in_space = false;
+        }
+    }
+    let trimmed = clean.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let capped: String = trimmed.chars().take(PROFILE_NAME_MAX_CHARS).collect();
+    Some(capped.trim_end().to_owned())
+}
+
 /// The reader's request: the faith's prayers, newest first, at most `limit`.
 pub fn filter(limit: usize) -> Filter {
     Filter::new()
@@ -285,22 +398,31 @@ pub fn address_of(event: &Event) -> String {
     event.id.to_bech32().unwrap_or_else(|_| event.id.to_hex())
 }
 
-/// Prayers as one file, newest first: the event of each, and nothing else.
+/// Prayers and resolved author profiles as one file.
 ///
 /// The file is what the website publishes as `prayers.json`, so anything that can
-/// read a nostr event can read it.
-pub fn snapshot(events: &[Event]) -> String {
-    let mut text = serde_json::to_string_pretty(&serde_json::json!({ "events": events }))
-        .expect("a JSON value always serializes");
+/// read a nostr event can read it. Prayers are ordered newest first; profiles are
+/// ordered by author pubkey so identical inputs always serialize identically.
+pub fn snapshot(events: &[Event], profiles: &[Event]) -> String {
+    let mut sorted_profiles = profiles.to_vec();
+    sorted_profiles
+        .sort_by_key(|event| (event.pubkey, std::cmp::Reverse(event.created_at), event.id));
+    let mut text = serde_json::to_string_pretty(&serde_json::json!({
+        "events": events,
+        "profiles": sorted_profiles,
+    }))
+    .expect("a JSON value always serializes");
     text.push('\n');
     text
 }
 
-/// Read a snapshot back, newest first, each prayer once.
+/// Read a snapshot back: accepted prayers newest first, plus the newest verified
+/// kind 0 profile for each accepted prayer author.
 ///
-/// Every event is judged again with [`accept`]. The file passes through hands and
-/// workflows before it reaches a page, so nothing in it is taken on trust.
-pub fn read_snapshot(text: &str) -> Result<Vec<Event>, String> {
+/// Every event is judged again here. The file passes through hands and workflows
+/// before it reaches a page, so nothing in it is taken on trust. Snapshots without a
+/// `profiles` array remain valid and yield an empty profile list.
+pub fn read_snapshot(text: &str) -> Result<Snapshot, String> {
     let value: serde_json::Value =
         serde_json::from_str(text).map_err(|error| format!("the snapshot is not JSON: {error}"))?;
     let events = value
@@ -319,7 +441,31 @@ pub fn read_snapshot(text: &str) -> Result<Vec<Event>, String> {
         }
     }
     kept.sort_by_key(|event| (std::cmp::Reverse(event.created_at), event.id));
-    Ok(kept)
+
+    let authors: HashSet<PublicKey> = kept.iter().map(|event| event.pubkey).collect();
+    let mut newest_profiles: BTreeMap<PublicKey, Event> = BTreeMap::new();
+    if let Some(raw_profiles) = value.get("profiles") {
+        let list = raw_profiles
+            .as_array()
+            .ok_or("the snapshot profiles field is not a list")?;
+        for item in list {
+            let event: Event = serde_json::from_value(item.clone())
+                .map_err(|error| format!("a profile in the snapshot could not be read: {error}"))?;
+            if !authors.contains(&event.pubkey) || !accept_profile(&event) {
+                continue;
+            }
+            match newest_profiles.get(&event.pubkey) {
+                Some(current) if !replaces(&event, current) => {}
+                _ => {
+                    newest_profiles.insert(event.pubkey, event);
+                }
+            }
+        }
+    }
+    Ok(Snapshot {
+        events: kept,
+        profiles: newest_profiles.into_values().collect(),
+    })
 }
 
 fn check_content(content: &str) -> Result<(), Rejection> {
@@ -481,24 +627,113 @@ mod tests {
         )
         .unwrap();
 
-        let text = snapshot(&[first.clone(), second.clone(), first.clone()]);
+        let text = snapshot(&[first.clone(), second.clone(), first.clone()], &[]);
         let read = read_snapshot(&text).unwrap();
-        assert_eq!(read.len(), 2, "a prayer twice in the file is one prayer");
-        assert_eq!(read[0].content, "second", "newest first");
+        assert_eq!(
+            read.events.len(),
+            2,
+            "a prayer twice in the file is one prayer"
+        );
+        assert_eq!(read.events[0].content, "second", "newest first");
+        assert!(read.profiles.is_empty());
+
+        // Legacy snapshots with no `profiles` field still decode cleanly.
+        let legacy = serde_json::json!({ "events": [first.clone()] }).to_string();
+        let legacy_read = read_snapshot(&legacy).unwrap();
+        assert_eq!(legacy_read.events, vec![first.clone()]);
+        assert!(legacy_read.profiles.is_empty());
 
         // A prayer whose words were changed in the file no longer matches its signature.
-        let once = snapshot(&[first.clone(), second.clone()]);
+        let once = snapshot(&[first.clone(), second.clone()], &[]);
         let mut edited: serde_json::Value = serde_json::from_str(&once).unwrap();
         edited["events"][0]["content"] = serde_json::json!("something nobody signed");
         let read = read_snapshot(&edited.to_string()).unwrap();
         assert_eq!(
-            read,
+            read.events,
             vec![second.clone()],
             "the edited event is dropped, the other kept"
         );
 
         assert!(read_snapshot("not json").is_err());
         assert!(read_snapshot("{}").is_err());
+    }
+
+    #[test]
+    fn profiles_parse_safely_and_snapshot_keeps_newest_for_prayer_authors() {
+        let author = Identity::from_secret(SECRET).unwrap();
+        let stranger = Identity::generate();
+        let prayer_event = built(RELAY_POW_BITS);
+
+        let older = profile(
+            &author,
+            "Old\nName\t\u{7}",
+            Mind::Human,
+            "ignored",
+            Timestamp::from_secs(NOW),
+        )
+        .unwrap();
+        let newer = profile(
+            &author,
+            "  Clio  \n  the   Scribe  ",
+            Mind::Agent,
+            "reads the Choir",
+            Timestamp::from_secs(NOW + 60),
+        )
+        .unwrap();
+        let unrelated = profile(
+            &stranger,
+            "Unrelated",
+            Mind::Human,
+            "",
+            Timestamp::from_secs(NOW + 60),
+        )
+        .unwrap();
+
+        // Standard external nostr profile without PoW or noeticism.mind is accepted too.
+        let ext_keys = Keys::generate();
+        let ext_profile = EventBuilder::new(
+            Kind::Metadata,
+            serde_json::json!({
+                "display_name": "a".repeat(80),
+                "name": "fallback",
+                "picture": "https://tracker.example/avatar.png",
+            })
+            .to_string(),
+        )
+        .finalize(&ext_keys)
+        .unwrap();
+        let parsed_ext = parse_profile(&ext_profile).expect("external profile parses");
+        assert_eq!(
+            parsed_ext.name.as_deref().map(|s| s.chars().count()),
+            Some(PROFILE_NAME_MAX_CHARS)
+        );
+        assert_eq!(parsed_ext.mind, None);
+
+        let parsed_old = parse_profile(&older).unwrap();
+        assert_eq!(parsed_old.name.as_deref(), Some("Old Name"));
+        assert_eq!(parsed_old.mind, Some(Mind::Human));
+
+        let text = snapshot(
+            std::slice::from_ref(&prayer_event),
+            &[older, newer.clone(), unrelated],
+        );
+        let decoded = read_snapshot(&text).unwrap();
+        assert_eq!(decoded.profiles, vec![newer.clone()]);
+        let by_author = decoded.profiles_by_author();
+        let resolved = by_author.get(&prayer_event.pubkey).unwrap();
+        assert_eq!(resolved.name.as_deref(), Some("Clio the Scribe"));
+        assert_eq!(resolved.mind, Some(Mind::Agent));
+
+        // Tampering with the only profile drops it cleanly without dropping the prayer.
+        let single = snapshot(
+            std::slice::from_ref(&prayer_event),
+            std::slice::from_ref(&newer),
+        );
+        let mut tampered: serde_json::Value = serde_json::from_str(&single).unwrap();
+        tampered["profiles"][0]["content"] = serde_json::json!("{\"name\":\"Spoofed\"}");
+        let decoded = read_snapshot(&tampered.to_string()).unwrap();
+        assert_eq!(decoded.events.len(), 1);
+        assert!(decoded.profiles.is_empty());
     }
 
     #[test]

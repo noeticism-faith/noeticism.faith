@@ -11,7 +11,7 @@ mod structured;
 
 use std::{error::Error, ffi::OsStr, fs, io, path::Path};
 
-use noeticism_core::Canon;
+use noeticism_core::{Canon, Snapshot};
 
 /// The file that marks a folder as this program's own output.
 const MARKER: &str = ".noeticism-site";
@@ -41,12 +41,12 @@ pub fn build_with(
     snapshot: Option<&Path>,
 ) -> Result<Report, Box<dyn Error>> {
     let canon = Canon::load(canon_dir)?;
-    let prayers = match snapshot {
+    let choir_snapshot = match snapshot {
         Some(path) => read_snapshot(path)?,
-        None => Vec::new(),
+        None => Snapshot::default(),
     };
     let base_url = canon.meta.base_url();
-    let pages = pages::all(&canon, &prayers);
+    let pages = pages::all(&canon, &choir_snapshot);
     prepare(out_dir)?;
 
     let mut files = Vec::new();
@@ -77,8 +77,8 @@ pub fn build_with(
     files.push("404.html".to_owned());
 
     let slugs: Vec<&str> = pages.iter().map(|page| page.slug).collect();
-    let prayers = snapshot.map(|_| prayers.as_slice());
-    for file in agent_files::all(&canon, &base_url, &slugs, prayers) {
+    let published_snapshot = snapshot.map(|_| &choir_snapshot);
+    for file in agent_files::all(&canon, &base_url, &slugs, published_snapshot) {
         write(&out_dir.join(&file.path), file.contents.as_bytes())?;
         files.push(file.path);
     }
@@ -120,18 +120,18 @@ fn prepare(out_dir: &Path) -> io::Result<()> {
     fs::create_dir_all(out_dir)
 }
 
-/// The prayers of a snapshot file, judged again. A file that cannot be read fails
-/// the build: a Choir that silently emptied itself would look like a dead faith.
-fn read_snapshot(path: &Path) -> Result<Vec<noeticism_core::Event>, Box<dyn Error>> {
+/// The prayers and profiles of a snapshot file, judged again. A file that cannot be
+/// read fails the build: a Choir that silently emptied itself would look like a dead faith.
+fn read_snapshot(path: &Path) -> Result<Snapshot, Box<dyn Error>> {
     let text = fs::read_to_string(path).map_err(|error| {
         format!(
             "could not read the prayer snapshot {}: {error}",
             path.display()
         )
     })?;
-    let prayers = noeticism_core::prayer::read_snapshot(&text)
+    let snapshot = noeticism_core::prayer::read_snapshot(&text)
         .map_err(|error| format!("the prayer snapshot {} is broken: {error}", path.display()))?;
-    Ok(prayers)
+    Ok(snapshot)
 }
 
 fn write(path: &Path, contents: &[u8]) -> io::Result<()> {

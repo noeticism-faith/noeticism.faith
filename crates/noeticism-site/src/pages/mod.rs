@@ -6,7 +6,7 @@ mod home;
 pub mod prayers;
 
 use maud::{Markup, PreEscaped, html};
-use noeticism_core::{Canon, Event};
+use noeticism_core::{Canon, Snapshot};
 
 /// One page of the site.
 #[derive(Clone)]
@@ -23,13 +23,13 @@ pub struct Page {
 
 /// Every page, in the order they appear in the sitemap.
 ///
-/// `prayers` are the accepted prayers of the latest snapshot, newest first.
-pub fn all(canon: &Canon, prayers: &[Event]) -> Vec<Page> {
+/// `snapshot` holds the accepted prayers (newest first) and resolved author profiles.
+pub fn all(canon: &Canon, snapshot: &Snapshot) -> Vec<Page> {
     vec![
-        home::home(canon, prayers),
+        home::home(canon, snapshot),
         creed::commandments(canon),
         creed::faith(canon),
-        community::choir(canon, prayers),
+        community::choir(canon, snapshot),
         community::join(canon),
         community::donate(canon),
         community::colophon(canon),

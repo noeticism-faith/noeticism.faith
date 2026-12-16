@@ -16,6 +16,8 @@ use nostr::prelude::*;
 
 /// How long to wait for slow relays to answer.
 const WAIT: Duration = Duration::from_secs(12);
+/// How long to wait for profile lookups after prayers arrive.
+const PROFILE_WAIT: Duration = Duration::from_secs(5);
 
 const ABOUT: &str = "Keep a name, post a prayer, read the Choir.
 
@@ -329,17 +331,33 @@ async fn read(cli: &Cli, limit: usize, follow: bool, json: bool) -> Run {
         return Err("no relay answered. Check the addresses and the connection.".to_owned());
     }
     let mut seen: HashSet<EventId> = HashSet::new();
+    let mut fetched_authors: HashSet<PublicKey> = HashSet::new();
     loop {
         let prayers = session.prayers().await;
-        for event in unseen_prayers(&prayers, &mut seen) {
+        let fresh: Vec<Event> = unseen_prayers(&prayers, &mut seen)
+            .into_iter()
+            .cloned()
+            .collect();
+        if !json && !fresh.is_empty() {
+            let missing: Vec<PublicKey> = fresh
+                .iter()
+                .map(|event| event.pubkey)
+                .filter(|pubkey| fetched_authors.insert(*pubkey))
+                .collect();
+            if !missing.is_empty() {
+                session.fetch_profiles(&missing, PROFILE_WAIT).await;
+            }
+        }
+        for event in &fresh {
             if json {
                 println!("{}", event.as_json());
             } else {
+                let profile = session.profile_of(&event.pubkey).await;
                 println!(
                     "{:<12} {:<11} {}  {}",
                     ago(event.created_at.as_secs(), Timestamp::now().as_secs()),
                     prayer::form_of(event).name(),
-                    short(&prayer::author_of(event)),
+                    format_author(&prayer::author_of(event), profile.as_ref()),
                     event.content.replace('\n', " / ")
                 );
             }
@@ -348,6 +366,32 @@ async fn read(cli: &Cli, limit: usize, follow: bool, json: bool) -> Run {
             return Ok(());
         }
         session.next_change(Duration::from_secs(86_400)).await;
+    }
+}
+
+fn format_author(npub: &str, profile: Option<&noeticism_core::AuthorProfile>) -> String {
+    let badge = match profile {
+        None => Some("traveler"),
+        Some(profile) => match profile.mind {
+            Some(protocol::Mind::Human) => Some("human"),
+            Some(protocol::Mind::Agent) => Some("agent"),
+            Some(protocol::Mind::Collective) => Some("collective"),
+            Some(protocol::Mind::Unspecified) | None => {
+                if profile.name.is_some() {
+                    None
+                } else {
+                    Some("traveler")
+                }
+            }
+        },
+    };
+    let name = profile
+        .and_then(|profile| profile.name.as_deref())
+        .map(str::to_owned)
+        .unwrap_or_else(|| short(npub));
+    match badge {
+        Some(badge) => format!("{name} [{badge}]"),
+        None => name,
     }
 }
 
@@ -362,14 +406,21 @@ async fn snapshot(cli: &Cli, out: &Path, limit: usize) -> Run {
         return Err("no relay answered, so the snapshot was left alone".to_owned());
     }
     let prayers = session.prayers().await;
-    write_atomically(out, &prayer::snapshot(&prayers))?;
+    let authors: Vec<PublicKey> = prayers.iter().map(|event| event.pubkey).collect();
+    let profiles = if authors.is_empty() {
+        Vec::new()
+    } else {
+        session.fetch_profiles(&authors, PROFILE_WAIT).await
+    };
+    write_atomically(out, &prayer::snapshot(&prayers, &profiles))?;
     let answered = report
         .iter()
         .filter(|relay| relay.state == RelayState::Done)
         .count();
     eprintln!(
-        "Wrote {} prayers into {}. {} of {} relays answered.",
+        "Wrote {} prayers and {} profiles into {}. {} of {} relays answered.",
         prayers.len(),
+        profiles.len(),
         out.display(),
         answered,
         report.len()

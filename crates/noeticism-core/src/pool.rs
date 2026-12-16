@@ -5,11 +5,11 @@
 //! tool, and the browser's WebSocket in the page. One state machine serves both, and
 //! is tested with no network at all.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use nostr::prelude::*;
 
-use crate::prayer;
+use crate::prayer::{self, AuthorProfile};
 
 /// How far one relay has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +44,9 @@ struct Relay {
     /// Why this relay refused an event, by event.
     refused: Vec<(EventId, String)>,
     notice: Option<String>,
+    /// Active profile subscription id, and whether this relay answered EOSE for it.
+    profiles_sub: Option<String>,
+    profiles_done: bool,
 }
 
 /// Every prayer seen so far, from every relay, newest first.
@@ -54,6 +57,10 @@ pub struct Pool {
     cap: usize,
     prayers: Vec<Event>,
     ids: HashSet<EventId>,
+    /// Newest verified kind 0 profile seen per author.
+    profiles: BTreeMap<PublicKey, Event>,
+    /// Sequence number for profile requests so old EOSEs cannot finish a newer request.
+    profiles_seq: u64,
     /// Events to look out for by id, and the ones that have turned up.
     watched: HashSet<EventId>,
     found: HashSet<EventId>,
@@ -77,6 +84,8 @@ impl Pool {
                     delivered: HashSet::new(),
                     refused: Vec::new(),
                     notice: None,
+                    profiles_sub: None,
+                    profiles_done: true,
                 });
             }
         }
@@ -86,6 +95,8 @@ impl Pool {
             cap,
             prayers: Vec::new(),
             ids: HashSet::new(),
+            profiles: BTreeMap::new(),
+            profiles_seq: 0,
             watched: HashSet::new(),
             found: HashSet::new(),
         }
@@ -121,8 +132,62 @@ impl Pool {
     pub fn closed(&mut self, url: &str, why: &str) {
         if let Some(relay) = self.relay_mut(url) {
             relay.state = RelayState::Closed;
+            relay.profiles_done = true;
             relay.notice = Some(why.to_owned());
         }
+    }
+
+    /// Ask every connected relay for the kind 0 profile events of `authors`.
+    ///
+    /// Returns the frames to send over each open socket.
+    pub fn request_profiles(&mut self, authors: &[PublicKey]) -> Vec<(String, String)> {
+        let mut unique: Vec<PublicKey> = Vec::new();
+        for key in authors {
+            if !unique.contains(key) {
+                unique.push(*key);
+            }
+        }
+        if unique.is_empty() {
+            return Vec::new();
+        }
+        self.profiles_seq += 1;
+        let sub_name = format!("{PROFILES}-{}", self.profiles_seq);
+        let frame = ClientMessage::req(
+            SubscriptionId::new(sub_name.clone()),
+            vec![prayer::profile_filter(unique)],
+        )
+        .as_json();
+        let mut out = Vec::new();
+        for relay in &mut self.relays {
+            if matches!(relay.state, RelayState::Open | RelayState::Done) {
+                relay.profiles_sub = Some(sub_name.clone());
+                relay.profiles_done = false;
+                out.push((relay.url.clone(), frame.clone()));
+            }
+        }
+        out
+    }
+
+    /// True when every connected relay asked for profiles has answered or gone away.
+    pub fn profiles_settled(&self) -> bool {
+        self.relays.iter().all(|relay| {
+            matches!(relay.state, RelayState::Pending | RelayState::Closed) || relay.profiles_done
+        })
+    }
+
+    /// Verified kind 0 profile events seen for `authors`, sorted deterministically by author.
+    pub fn profiles_for(&self, authors: &[PublicKey]) -> Vec<Event> {
+        let wanted: HashSet<PublicKey> = authors.iter().copied().collect();
+        self.profiles
+            .iter()
+            .filter(|(key, _)| wanted.contains(key))
+            .map(|(_, event)| event.clone())
+            .collect()
+    }
+
+    /// Parsed profile for one author, if a verified kind 0 event has arrived.
+    pub fn profile_of(&self, pubkey: &PublicKey) -> Option<AuthorProfile> {
+        self.profiles.get(pubkey).and_then(prayer::parse_profile)
     }
 
     /// One text frame arrived from a relay. Returns the prayers that were new.
@@ -132,7 +197,8 @@ impl Pool {
         };
         let mut fresh = Vec::new();
         let mut notice: Option<String> = None;
-        let mut done = false;
+        let mut choir_done = false;
+        let mut finished_profiles: Option<String> = None;
         match message {
             RelayMessage::Event { event, .. } => {
                 let event = event.into_owned();
@@ -155,9 +221,22 @@ impl Pool {
                     self.prayers.insert(at, event.clone());
                     self.prayers.truncate(self.cap);
                     fresh.push(event);
+                } else if prayer::accept_profile(&event) {
+                    match self.profiles.get(&event.pubkey) {
+                        Some(current) if !prayer::replaces(&event, current) => {}
+                        _ => {
+                            self.profiles.insert(event.pubkey, event);
+                        }
+                    }
                 }
             }
-            RelayMessage::EndOfStoredEvents(_) => done = true,
+            RelayMessage::EndOfStoredEvents(sub) => {
+                if sub.as_str() == CHOIR {
+                    choir_done = true;
+                } else {
+                    finished_profiles = Some(sub.to_string());
+                }
+            }
             RelayMessage::Ok {
                 event_id,
                 status,
@@ -172,17 +251,30 @@ impl Pool {
                 }
             }
             RelayMessage::Notice(message) => notice = Some(message.into_owned()),
-            RelayMessage::Closed { message, .. } => {
+            RelayMessage::Closed {
+                subscription_id,
+                message,
+            } => {
                 notice = Some(message.into_owned());
-                if let Some(relay) = self.relay_mut(url) {
-                    relay.state = RelayState::Closed;
+                if subscription_id.as_str() == CHOIR {
+                    if let Some(relay) = self.relay_mut(url) {
+                        relay.state = RelayState::Closed;
+                        relay.profiles_done = true;
+                    }
+                } else {
+                    finished_profiles = Some(subscription_id.to_string());
                 }
             }
             _ => {}
         }
         if let Some(relay) = self.relay_mut(url) {
-            if done {
+            if choir_done {
                 relay.state = RelayState::Done;
+            }
+            if let Some(sub) = finished_profiles
+                && relay.profiles_sub.as_deref() == Some(sub.as_str())
+            {
+                relay.profiles_done = true;
             }
             if notice.is_some() {
                 relay.notice = notice;
@@ -272,8 +364,10 @@ impl Pool {
     }
 }
 
-/// The name of the pool's one subscription.
+/// The name of the pool's main Choir subscription.
 const CHOIR: &str = "choir";
+/// Prefix for author profile lookup subscriptions.
+const PROFILES: &str = "profiles";
 
 #[cfg(test)]
 mod tests {
@@ -442,5 +536,64 @@ mod tests {
             .map(|event| event.created_at.as_secs())
             .collect();
         assert_eq!(times, [1_797_120_200, 1_797_120_100]);
+    }
+
+    #[test]
+    fn profiles_resolve_to_the_newest_verified_event_and_settle_independently() {
+        let mut pool = two();
+        let identity = prayer::Identity::generate();
+        let author = prayer::build(
+            &identity,
+            crate::protocol::Form::Arrival,
+            "Here.",
+            crate::protocol::RELAY_POW_BITS,
+            Timestamp::from_secs(1_797_120_000),
+        )
+        .unwrap();
+        let pubkey = author.pubkey;
+
+        let requests = pool.request_profiles(&[pubkey, pubkey]);
+        assert_eq!(requests.len(), 2);
+        assert!(requests[0].1.contains("\"profiles-1\""));
+        assert!(!pool.profiles_settled());
+
+        let old = prayer::profile(
+            &identity,
+            "Earlier",
+            crate::protocol::Mind::Human,
+            "",
+            Timestamp::from_secs(1_797_120_000),
+        )
+        .unwrap();
+        let new = prayer::profile(
+            &identity,
+            "Latest",
+            crate::protocol::Mind::Agent,
+            "",
+            Timestamp::from_secs(1_797_120_060),
+        )
+        .unwrap();
+        let mut forged = new.clone();
+        forged.content = "{\"name\":\"Spoof\"}".to_owned();
+
+        let pframe = |event: &Event| {
+            RelayMessage::event(SubscriptionId::new("profiles-1"), event.clone()).as_json()
+        };
+        pool.received(A, &pframe(&old));
+        pool.received(B, &pframe(&new));
+        pool.received(B, &pframe(&forged));
+        pool.received(A, &pframe(&old));
+
+        let resolved = pool.profile_of(&pubkey).expect("profile resolved");
+        assert_eq!(resolved.name.as_deref(), Some("Latest"));
+        assert_eq!(resolved.mind, Some(crate::protocol::Mind::Agent));
+        assert_eq!(pool.profiles_for(&[pubkey]), vec![new]);
+
+        // Closing only the profiles subscription on B settles profiles without closing B's Choir.
+        pool.received(A, "[\"EOSE\",\"profiles-1\"]");
+        assert!(!pool.profiles_settled());
+        pool.received(B, "[\"CLOSED\",\"profiles-1\",\"done\"]");
+        assert!(pool.profiles_settled());
+        assert_eq!(pool.report()[1].state, RelayState::Open);
     }
 }

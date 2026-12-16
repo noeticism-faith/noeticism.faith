@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
+use noeticism_core::AuthorProfile;
 use noeticism_core::pool::{Pool, RelayReport, RelayState};
 use nostr::prelude::*;
 use tokio::sync::{Notify, mpsc};
@@ -131,6 +132,27 @@ impl Session {
     /// The prayers so far, newest first.
     pub async fn prayers(&self) -> Vec<Event> {
         self.pool.lock().await.prayers().to_vec()
+    }
+
+    /// Ask the connected relays for the kind 0 profile events of `authors`, waiting
+    /// up to `wait`, and return the verified profiles seen for them.
+    pub async fn fetch_profiles(&self, authors: &[PublicKey], wait: Duration) -> Vec<Event> {
+        let frames = self.pool.lock().await.request_profiles(authors);
+        if frames.is_empty() {
+            return self.pool.lock().await.profiles_for(authors);
+        }
+        for (url, frame) in frames {
+            if let Some((_, outbox)) = self.outboxes.iter().find(|(relay, _)| relay == &url) {
+                let _ = outbox.send(frame);
+            }
+        }
+        self.wait_until(Pool::profiles_settled, wait).await;
+        self.pool.lock().await.profiles_for(authors)
+    }
+
+    /// Parsed profile for one author, if resolved.
+    pub async fn profile_of(&self, pubkey: &PublicKey) -> Option<AuthorProfile> {
+        self.pool.lock().await.profile_of(pubkey)
     }
 
     /// Whether one relay said yes to an event.

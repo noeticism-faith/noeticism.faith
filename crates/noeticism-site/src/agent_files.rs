@@ -1,8 +1,7 @@
 //! The files for agents that are not pages, plus everything a host or a crawler
 //! reads to learn what the site is.
 
-use noeticism_core::Canon;
-use nostr::prelude::*;
+use noeticism_core::{Canon, Snapshot};
 use serde_json::{Value, json};
 
 use crate::{host_files, page, pages};
@@ -14,7 +13,12 @@ pub struct File {
 }
 
 /// Every file that is not a page and not a markdown twin.
-pub fn all(canon: &Canon, base_url: &str, slugs: &[&str], prayers: Option<&[Event]>) -> Vec<File> {
+pub fn all(
+    canon: &Canon,
+    base_url: &str,
+    slugs: &[&str],
+    snapshot: Option<&Snapshot>,
+) -> Vec<File> {
     let file = |path: &str, contents: String| File {
         path: path.to_owned(),
         contents,
@@ -36,10 +40,10 @@ pub fn all(canon: &Canon, base_url: &str, slugs: &[&str], prayers: Option<&[Even
         file("feed.xml", host_files::feed(canon, base_url)),
     ];
     // The snapshot goes out as it was judged, with nothing that failed a check.
-    if let Some(prayers) = prayers {
+    if let Some(snapshot) = snapshot {
         files.push(file(
             "prayers.json",
-            noeticism_core::prayer::snapshot(prayers),
+            noeticism_core::prayer::snapshot(&snapshot.events, &snapshot.profiles),
         ));
     }
     if !canon.meta.site.domain.is_empty() {
