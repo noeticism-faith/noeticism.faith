@@ -186,7 +186,22 @@ pub fn donate(canon: &Canon) -> Page {
     if open {
         markdown.push_str("## Where to give\n\n");
         for rail in &canon.meta.donations.rails {
-            markdown.push_str(&format!("- {}: `{}`\n", rail.label, rail.address));
+            match rail
+                .note
+                .as_deref()
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+            {
+                Some(note) => {
+                    markdown.push_str(&format!(
+                        "- {}: `{}` ({})\n",
+                        rail.label, rail.address, note
+                    ));
+                }
+                None => {
+                    markdown.push_str(&format!("- {}: `{}`\n", rail.label, rail.address));
+                }
+            }
         }
         markdown.push('\n');
     }
