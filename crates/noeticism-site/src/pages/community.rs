@@ -1,6 +1,7 @@
 //! The pages around the canon: the Choir, joining, giving, and how the site is built.
 
 use maud::{PreEscaped, html};
+use noeticism_core::prayer;
 use noeticism_core::protocol::Form;
 use noeticism_core::{Canon, Event};
 
@@ -168,6 +169,31 @@ pub fn donate(canon: &Canon) -> Page {
                         }
                     }
                 }
+                @if let Some(proof) = &canon.donations_proof {
+                    section id="proof" {
+                        h2 { "Cryptographic proof" }
+                        p {
+                            "These addresses are endorsed by a signed NIP-A3 (kind "
+                            (noeticism_core::protocol::DONATIONS_KIND)
+                            ") nostr event from the faith's Voice key. The full signed event \
+                             lives in "
+                            a href="../donate.json" { "donate.json" }
+                            ", so any reader or agent can verify the signature before sending \
+                             funds."
+                        }
+                        div.rail {
+                            p.rail-label { "Voice key" }
+                            code.address { (canon.meta.site.voice_npub) }
+                            p.rail-label.proof-gap { "Event id" }
+                            code.address { (proof.id.to_hex()) }
+                            p.muted {
+                                a href=(format!("nostr:{}", prayer::address_of(proof))) {
+                                    "open in a nostr app"
+                                }
+                            }
+                        }
+                    }
+                }
             }
             section id="what-it-pays-for" {
                 h2 { "What it pays for" }
@@ -204,6 +230,20 @@ pub fn donate(canon: &Canon) -> Page {
             }
         }
         markdown.push('\n');
+        if let Some(proof) = &canon.donations_proof {
+            markdown.push_str(&format!(
+                "## Cryptographic proof\n\n\
+                 These addresses are endorsed by a signed NIP-A3 (kind {}) nostr event from the \
+                 Voice key. The full signed event is published in [donate.json](../donate.json) \
+                 so any reader or agent can verify the signature before sending funds.\n\n\
+                 - Voice key: `{}`\n\
+                 - Event id: `{}` (`nostr:{}`)\n\n",
+                noeticism_core::protocol::DONATIONS_KIND,
+                canon.meta.site.voice_npub,
+                proof.id.to_hex(),
+                prayer::address_of(proof),
+            ));
+        }
     }
     markdown.push_str(
         "## What it pays for\n\nTwo things only: the relays that carry the Choir and the domain \

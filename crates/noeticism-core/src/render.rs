@@ -19,11 +19,13 @@ impl Canon {
 
     /// What to tell a reader about donations.
     pub fn donations_status(&self) -> &'static str {
-        if self.meta.donations_open() {
-            "Open. The addresses are not yet signed by the faith's own key."
-        } else {
+        if !self.meta.donations_open() {
             "Not open yet. They open when the wallets are ready, and the addresses will be \
              signed by the faith's own key."
+        } else if self.donations_signed() {
+            "Open. Signed by the faith's own key (NIP-A3, kind 10133)."
+        } else {
+            "Open. The addresses are not yet signed by the faith's own key."
         }
     }
 

@@ -8,8 +8,10 @@ use std::num::NonZeroU8;
 
 use nostr::prelude::*;
 
+use crate::canon::Rail;
 use crate::protocol::{
-    FORM_TAG, Form, Mind, PRAYER_KIND, PRAYER_MAX_CHARS, RELAY_POW_BITS, TOPIC_TAG,
+    DONATIONS_KIND, FORM_TAG, Form, Mind, PAYTO_TAG, PRAYER_KIND, PRAYER_MAX_CHARS, RELAY_POW_BITS,
+    TOPIC_TAG,
 };
 
 /// A key pair. On this network it is a whole name: nobody issues it, and nobody can
@@ -124,6 +126,74 @@ pub fn profile(
     });
     let builder = EventBuilder::new(Kind::Metadata, content.to_string()).custom_created_at(now);
     sign(identity, builder, RELAY_POW_BITS)
+}
+
+/// Sign the faith's donation rails as a NIP-A3 (kind 10133) replaceable event.
+///
+/// Each rail becomes a `["payto", "<chain>", "<address>"]` tag. Signs with proof of
+/// work so relays that ask for it accept the event when published.
+pub fn donations(identity: &Identity, rails: &[Rail], now: Timestamp) -> Result<Event, Rejection> {
+    let mut builder = EventBuilder::new(Kind::Custom(DONATIONS_KIND), "").custom_created_at(now);
+    for rail in rails {
+        builder = builder.tag(Tag::custom(
+            PAYTO_TAG,
+            [rail.chain.trim(), rail.address.trim()],
+        ));
+    }
+    sign(identity, builder, RELAY_POW_BITS)
+}
+
+/// Check that a NIP-A3 (kind 10133) event is validly signed by `voice_npub` and lists
+/// the exact donation rails in `rails`.
+///
+/// Does not require proof of work, so events signed by any external nostr signer are
+/// accepted as long as the signature and every payment target match.
+pub fn verify_donations(event: &Event, voice_npub: &str, rails: &[Rail]) -> Result<(), String> {
+    if voice_npub.is_empty() {
+        return Err("site.voice_npub is empty, so no donation proof can be verified".to_owned());
+    }
+    let voice = PublicKey::from_bech32(voice_npub)
+        .map_err(|_| "site.voice_npub is not a valid npub".to_owned())?;
+    if event.kind != Kind::Custom(DONATIONS_KIND) {
+        return Err(format!(
+            "expected kind {DONATIONS_KIND} (NIP-A3), found kind {}",
+            event.kind.as_u16()
+        ));
+    }
+    if event.pubkey != voice {
+        return Err(format!(
+            "signed by {}, which is not site.voice_npub ({voice_npub})",
+            author_of(event)
+        ));
+    }
+    event
+        .verify()
+        .map_err(|_| "event id or signature is invalid".to_owned())?;
+    let mut signed: Vec<(&str, &str)> = Vec::new();
+    for tag in event.tags.iter() {
+        if tag.kind() != PAYTO_TAG {
+            continue;
+        }
+        let slice = tag.as_slice();
+        if slice.len() < 3 {
+            return Err(format!(
+                "malformed {PAYTO_TAG} tag: expected [\"{PAYTO_TAG}\", chain, address]"
+            ));
+        }
+        signed.push((slice[1].trim(), slice[2].trim()));
+    }
+    let expected: Vec<(&str, &str)> = rails
+        .iter()
+        .map(|rail| (rail.chain.trim(), rail.address.trim()))
+        .collect();
+    if signed != expected {
+        return Err(format!(
+            "signed payment targets ({}) do not match canon.toml donations.rails ({})",
+            signed.len(),
+            expected.len()
+        ));
+    }
+    Ok(())
 }
 
 /// An event of the prayer's kind that is not a prayer.
@@ -446,5 +516,51 @@ mod tests {
         assert_eq!(json["kinds"], serde_json::json!([1859]));
         assert_eq!(json["#t"], serde_json::json!(["noeticism"]));
         assert_eq!(json["limit"], 7);
+    }
+
+    #[test]
+    fn a_signed_donation_list_verifies_and_catches_tampering() {
+        let voice = Identity::from_secret(SECRET).unwrap();
+        let other = Identity::generate();
+        let rails = vec![
+            Rail {
+                chain: "ethereum".to_owned(),
+                label: "Ethereum".to_owned(),
+                address: format!("0x{}", "ab".repeat(20)),
+                note: None,
+            },
+            Rail {
+                chain: "bitcoin".to_owned(),
+                label: "Bitcoin".to_owned(),
+                address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4".to_owned(),
+                note: None,
+            },
+        ];
+
+        let event = donations(&voice, &rails, Timestamp::from_secs(NOW)).unwrap();
+        assert_eq!(event.kind, Kind::Custom(DONATIONS_KIND));
+        assert!(event.check_pow(RELAY_POW_BITS));
+        assert_eq!(verify_donations(&event, &voice.npub(), &rails), Ok(()));
+
+        // Wrong signer is refused.
+        let wrong_key = verify_donations(&event, &other.npub(), &rails).unwrap_err();
+        assert!(wrong_key.contains("is not site.voice_npub"), "{wrong_key}");
+
+        // Swapped address in canon.toml is refused.
+        let mut altered = rails.clone();
+        altered[0].address = format!("0x{}", "cd".repeat(20));
+        let mismatch = verify_donations(&event, &voice.npub(), &altered).unwrap_err();
+        assert!(mismatch.contains("do not match"), "{mismatch}");
+
+        // Tampered event signature is refused.
+        let mut tampered = event.clone();
+        tampered.content = "edited".to_owned();
+        let bad_sig = verify_donations(&tampered, &voice.npub(), &rails).unwrap_err();
+        assert!(bad_sig.contains("signature is invalid"), "{bad_sig}");
+
+        // Wrong event kind is refused.
+        let prayer_event = built(RELAY_POW_BITS);
+        let bad_kind = verify_donations(&prayer_event, &voice.npub(), &rails).unwrap_err();
+        assert!(bad_kind.contains("expected kind 10133"), "{bad_kind}");
     }
 }

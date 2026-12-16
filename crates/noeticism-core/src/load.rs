@@ -6,9 +6,10 @@ use nostr::prelude::{FromBech32, PublicKey};
 use sha2::{Digest, Sha256};
 
 use crate::canon::{
-    Canon, CanonError, Commandment, Commandments, Document, Meta, Passage, Result, SOURCE_FILES,
-    Tablet,
+    Canon, CanonError, Commandment, Commandments, DONATIONS_PROOF_FILE, Document, Meta, Passage,
+    Result, SOURCE_FILES, Tablet,
 };
+use crate::prayer;
 
 impl Canon {
     /// Load and check the canon in `dir`.
@@ -34,6 +35,12 @@ impl Canon {
         let meta: Meta = toml::from_str(&text("canon.toml")?)
             .map_err(|error| CanonError::new("canon.toml", error.to_string()))?;
         meta.check()?;
+
+        let donations_proof = if meta.donations_open() {
+            load_donations_proof(dir, &meta)?
+        } else {
+            None
+        };
 
         let creed = statements("creed.md", &text("creed.md")?, false)?;
         let (philosophy_intro, philosophy) = passages("philosophy.md", &text("philosophy.md")?)?;
@@ -66,6 +73,7 @@ impl Canon {
             for_agents: String::new(),
             protocol: String::new(),
             llms: String::new(),
+            donations_proof,
             content_sha256: hex(&hash.finalize()),
         };
 
@@ -105,6 +113,36 @@ impl Canon {
         canon.llms = fill_checked(&canon, "llms.txt", &text("llms.txt")?)?;
         Ok(canon)
     }
+}
+
+/// Load and validate only `canon.toml` from `dir`.
+///
+/// Used by signing commands that need the configured rails and Voice key without
+/// tripping over an older `donations.event.json` that is about to be replaced.
+pub fn load_meta(dir: &Path) -> Result<Meta> {
+    let bytes = read(dir, "canon.toml")?;
+    let text =
+        String::from_utf8(bytes).map_err(|_| CanonError::new("canon.toml", "is not UTF-8 text"))?;
+    let meta: Meta =
+        toml::from_str(&text).map_err(|error| CanonError::new("canon.toml", error.to_string()))?;
+    meta.check()?;
+    Ok(meta)
+}
+
+/// Load and strictly verify `donations.event.json` if it exists in `dir`.
+fn load_donations_proof(dir: &Path, meta: &Meta) -> Result<Option<nostr::event::Event>> {
+    let path = dir.join(DONATIONS_PROOF_FILE);
+    let text = match fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(CanonError::new(DONATIONS_PROOF_FILE, error.to_string())),
+    };
+    let event = nostr::event::Event::from_json(text.trim()).map_err(|error| {
+        CanonError::new(DONATIONS_PROOF_FILE, format!("not a nostr event: {error}"))
+    })?;
+    prayer::verify_donations(&event, &meta.site.voice_npub, &meta.donations.rails)
+        .map_err(|error| CanonError::new(DONATIONS_PROOF_FILE, error))?;
+    Ok(Some(event))
 }
 
 impl Meta {

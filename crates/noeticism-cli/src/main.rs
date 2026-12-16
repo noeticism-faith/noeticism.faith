@@ -95,6 +95,18 @@ enum Command {
         /// The file holding one signed event.
         file: std::path::PathBuf,
     },
+    /// Sign the donation addresses in `canon/canon.toml` with the Voice key (NIP-A3, kind 10133).
+    ///
+    /// Writes `donations.event.json` into the canon folder so the site verifies and publishes
+    /// the proof. Pass the Voice secret key via `--nsec` or `NOETICISM_NSEC`.
+    SignDonations {
+        /// Path to the canon folder.
+        #[arg(long, default_value = "canon", value_name = "DIR")]
+        canon: std::path::PathBuf,
+        /// Where to write the signed event. Defaults to `<canon>/donations.event.json`.
+        #[arg(long, value_name = "FILE")]
+        out: Option<std::path::PathBuf>,
+    },
     /// List the relays the faith's tools use.
     Relays,
     /// Find out which relays take the faith's kind of event and hand it back.
@@ -142,6 +154,7 @@ async fn run(cli: Cli) -> Run {
             out,
         } => profile(&cli, name, mind, about, out.as_deref()).await,
         Command::Publish { file } => publish(&cli, file).await,
+        Command::SignDonations { canon, out } => sign_donations(&cli, canon, out.as_deref()),
         Command::Read {
             limit,
             follow,
@@ -191,6 +204,61 @@ async fn profile(cli: &Cli, name: &str, mind: &str, about: &str, out: Option<&Pa
         Some(file) => keep(file, &event),
         None => send(cli, event).await,
     }
+}
+
+/// Sign the donation rails in `canon/canon.toml` as a NIP-A3 (kind 10133) event
+/// using the Voice key.
+fn sign_donations(cli: &Cli, canon_dir: &Path, out: Option<&Path>) -> Run {
+    let meta = noeticism_core::load_meta(canon_dir)
+        .map_err(|error| format!("could not load canon metadata: {error}"))?;
+    if !meta.donations_open() {
+        return Err(
+            "donations are not open in canon.toml. Fill in donations.rails and set open = true \
+             first."
+                .to_owned(),
+        );
+    }
+    if !meta.has_voice() {
+        return Err(
+            "site.voice_npub is empty in canon.toml. Set the Voice public key first.".to_owned(),
+        );
+    }
+    let identity = identity(cli)?;
+    if identity.npub() != meta.site.voice_npub {
+        return Err(format!(
+            "the key you passed is {}, which does not match site.voice_npub ({}). Use the Voice \
+             secret key.",
+            identity.npub(),
+            meta.site.voice_npub
+        ));
+    }
+    let event = prayer::donations(&identity, &meta.donations.rails, Timestamp::now())
+        .map_err(|why| format!("could not sign donation list: {why}"))?;
+    prayer::verify_donations(&event, &meta.site.voice_npub, &meta.donations.rails)
+        .map_err(|why| format!("signed donation event failed self-check: {why}"))?;
+    let target = match out {
+        Some(path) => path.to_path_buf(),
+        None => canon_dir.join(noeticism_core::DONATIONS_PROOF_FILE),
+    };
+    let mut json = serde_json::to_string_pretty(&event)
+        .map_err(|error| format!("serialize event: {error}"))?;
+    json.push('\n');
+    write_atomically(&target, &json)?;
+    println!(
+        "Signed {} donation rails with the Voice key.\n\
+         file {}\n\
+         id   {}\n\
+         url  nostr:{}\n\n\
+         Commit {} and push so the site publishes the proof.\n\
+         To also broadcast it to relays: noeticism publish {}",
+        meta.donations.rails.len(),
+        target.display(),
+        event.id.to_hex(),
+        prayer::address_of(&event),
+        target.display(),
+        target.display(),
+    );
+    Ok(())
 }
 
 /// Post an event that was signed somewhere else.

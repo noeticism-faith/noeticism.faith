@@ -72,6 +72,7 @@ fn llms_full(canon: &Canon) -> String {
 /// Where to send money, for software that would rather not read a page.
 fn donate(canon: &Canon) -> Value {
     let open = canon.meta.donations_open();
+    let signed = canon.donations_signed();
     let rails: Vec<Value> = if open {
         canon
             .meta
@@ -91,11 +92,17 @@ fn donate(canon: &Canon) -> Value {
         // Closed means closed: an address that is not open for gifts is not listed.
         Vec::new()
     };
-    json!({
+    let mut doc = json!({
         "open": open,
+        "signed": signed,
         "status": canon.donations_status(),
         "rails": rails,
-    })
+    });
+    if let Some(proof) = &canon.donations_proof {
+        doc["voice_npub"] = json!(&canon.meta.site.voice_npub);
+        doc["proof"] = serde_json::to_value(proof).expect("a signed event always serializes");
+    }
+    doc
 }
 
 /// The shape of `canon.json`, for anything that wants to check one.

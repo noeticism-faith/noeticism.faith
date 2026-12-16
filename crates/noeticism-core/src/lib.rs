@@ -11,8 +11,11 @@ pub mod prayer;
 pub mod protocol;
 pub mod render;
 
-pub use canon::{Canon, CanonError, Commandment, Document, Meta, Passage, SOURCE_FILES, Tablet};
-pub use load::slug;
+pub use canon::{
+    Canon, CanonError, Commandment, DONATIONS_PROOF_FILE, Document, Meta, Passage, Rail,
+    SOURCE_FILES, Tablet,
+};
+pub use load::{load_meta, slug};
 /// The event type the whole crate speaks.
 pub use nostr::event::Event;
 pub use render::{forms_table, is_unfilled};

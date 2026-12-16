@@ -316,3 +316,105 @@ fn a_misspelled_marker_fails_the_build() {
         "nothing was published"
     );
 }
+
+#[test]
+fn signed_donations_publish_their_proof_and_refuse_mismatches() {
+    let voice = noeticism_core::prayer::Identity::generate();
+    let voice_npub = voice.npub();
+    let rail = noeticism_core::Rail {
+        chain: "other".to_owned(),
+        label: "Test coin".to_owned(),
+        address: "verified-address-42".to_owned(),
+        note: Some("Signed test rail".to_owned()),
+    };
+    let proof = noeticism_core::prayer::donations(
+        &voice,
+        std::slice::from_ref(&rail),
+        Timestamp::from_secs(1_797_204_123),
+    )
+    .unwrap();
+    let proof_json = serde_json::to_string_pretty(&proof).unwrap();
+
+    let (canon, edited) = copy_canon(|dir| {
+        replace_between(
+            dir,
+            "canon.toml",
+            "voice_npub = \"",
+            "\n",
+            &format!("voice_npub = \"{voice_npub}\"\n"),
+        )?;
+        replace_from(
+            dir,
+            "canon.toml",
+            "[donations]",
+            "[donations]\nopen = true\n[[donations.rails]]\nchain = \"other\"\nlabel = \"Test coin\"\naddress = \"verified-address-42\"\nnote = \"Signed test rail\"\n",
+        )?;
+        fs::write(
+            dir.join(noeticism_core::DONATIONS_PROOF_FILE),
+            format!("{proof_json}\n"),
+        )
+        .map_err(|error| error.to_string())
+    });
+    edited.expect("this test still knows the canon");
+
+    let out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), out.path()).expect("signed donations build cleanly");
+
+    let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
+    assert_eq!(donate["open"], true);
+    assert_eq!(donate["signed"], true);
+    assert_eq!(donate["voice_npub"], voice_npub);
+    assert_eq!(donate["proof"]["kind"], 10133);
+    assert_eq!(donate["proof"]["id"], proof.id.to_hex());
+    assert!(
+        donate["status"]
+            .as_str()
+            .unwrap()
+            .contains("Signed by the faith's own key")
+    );
+
+    for file in ["llms.txt", "donate/index.html", "donate/index.md"] {
+        let text = read(out.path(), file);
+        assert!(
+            text.contains("Signed by the faith's own key"),
+            "{file} states the addresses are signed"
+        );
+        assert!(
+            !text.contains("not yet signed"),
+            "{file} does not say unsigned once signed"
+        );
+    }
+    for file in ["donate/index.html", "donate/index.md"] {
+        let text = read(out.path(), file);
+        assert!(text.contains(&proof.id.to_hex()), "{file} lists event id");
+        assert!(text.contains(&voice_npub), "{file} lists Voice key");
+    }
+
+    // Swapping an address in canon.toml without re-signing must fail the build.
+    replace_in(
+        canon.path(),
+        "canon.toml",
+        "verified-address-42",
+        "attacker-address-99",
+    )
+    .unwrap();
+    let tampered_out = tempfile::tempdir().unwrap();
+    let error = noeticism_site::build(canon.path(), tampered_out.path())
+        .expect_err("a mismatched donation address must fail the build")
+        .to_string();
+    assert!(
+        error.contains("donations.event.json") && error.contains("do not match"),
+        "{error}"
+    );
+    assert!(!tampered_out.path().join("index.html").exists());
+
+    // Closing donations while a proof file sits on disk must never leak it.
+    replace_in(canon.path(), "canon.toml", "open = true", "open = false").unwrap();
+    let closed_out = tempfile::tempdir().unwrap();
+    noeticism_site::build(canon.path(), closed_out.path()).expect("closed donations still build");
+    let closed: Value = serde_json::from_str(&read(closed_out.path(), "donate.json")).unwrap();
+    assert_eq!(closed["open"], false);
+    assert_eq!(closed["signed"], false);
+    assert!(closed.get("proof").is_none());
+    assert!(!read(closed_out.path(), "donate.json").contains("verified-address-42"));
+}

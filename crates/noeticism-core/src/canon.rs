@@ -25,6 +25,10 @@ pub const SOURCE_FILES: [&str; 13] = [
     "warning.md",
 ];
 
+/// Optional file in the canon folder carrying a NIP-A3 (kind 10133) event signed by
+/// the Voice key that endorses the donation rails in `canon.toml`.
+pub const DONATIONS_PROOF_FILE: &str = "donations.event.json";
+
 /// Something is wrong with the canon folder: a file is missing, or its text does not
 /// follow the shape this module reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -194,8 +198,18 @@ pub struct Canon {
     pub for_agents: String,
     pub protocol: String,
     pub llms: String,
+    /// Signed NIP-A3 (kind 10133) donation proof from `donations.event.json`, when present
+    /// and donations are open. Verified against `meta.site.voice_npub` and `meta.donations.rails`.
+    pub donations_proof: Option<nostr::event::Event>,
     /// SHA-256 over every source file, so two copies can be compared.
     pub content_sha256: String,
+}
+
+impl Canon {
+    /// True when donations are open and backed by a verified Voice-key signature.
+    pub fn donations_signed(&self) -> bool {
+        self.meta.donations_open() && self.donations_proof.is_some()
+    }
 }
 
 impl Meta {
