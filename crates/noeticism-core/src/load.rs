@@ -763,14 +763,29 @@ mod tests {
         assert!(check(&with_rail("", "abc")).contains("needs a chain and a label"));
         assert!(check(&with_rail("ethereum", "0x123")).contains("A wrong address loses"));
         assert!(check(&with_rail("dogecoin", "abc")).contains("does not look like one"));
-        assert!(
-            check(&base.replace("open = false", "open = true"))
-                .contains("donations.open is true, but no rail")
+        let head = base
+            .split_once("\n[donations]")
+            .expect("canon.toml has a [donations] section")
+            .0;
+        let open_without_rails = format!("{head}\n[donations]\nopen = true\n");
+        assert!(check(&open_without_rails).contains("donations.open is true, but no rail"));
+        let open_with_rail = format!(
+            "{open_without_rails}\n[[donations.rails]]\nchain = \"other\"\nlabel = \"Coin\"\naddress = \"abc\"\n"
         );
-        let open = with_rail("other", "abc").replace("open = false", "open = true");
         assert!(
-            toml::from_str::<Meta>(&open).unwrap().check().is_ok(),
+            toml::from_str::<Meta>(&open_with_rail)
+                .unwrap()
+                .check()
+                .is_ok(),
             "giving that is open, with an address, passes"
+        );
+        let closed_with_rail = open_with_rail.replacen("open = true", "open = false", 1);
+        assert!(
+            toml::from_str::<Meta>(&closed_with_rail)
+                .unwrap()
+                .check()
+                .is_ok(),
+            "giving that is closed, with a valid address, passes"
         );
     }
 

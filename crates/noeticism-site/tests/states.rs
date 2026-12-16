@@ -36,11 +36,11 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
             "\n",
             &format!("voice_npub = \"{voice}\"\n"),
         )?;
-        replace_in(
+        replace_from(
             dir,
             "canon.toml",
-            "open = false",
-            "open = true\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"test-address-123\" }]",
+            "[donations]",
+            "[donations]\nopen = true\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"test-address-123\" }]\n",
         )
     });
     edited.expect("this test still knows how to open the canon");
@@ -105,11 +105,11 @@ fn an_open_canon_opens_the_choir_the_give_page_and_the_domain() {
 #[test]
 fn a_closed_canon_never_leaks_an_address() {
     let (canon, edited) = copy_canon(|dir| {
-        replace_in(
+        replace_from(
             dir,
             "canon.toml",
-            "open = false",
-            "open = false\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"not-yet-public\" }]",
+            "[donations]",
+            "[donations]\nopen = false\nrails = [{ chain = \"other\", label = \"Test coin\", address = \"not-yet-public\" }]\n",
         )
     });
     edited.expect("this test still knows the shape of the canon");
@@ -118,7 +118,14 @@ fn a_closed_canon_never_leaks_an_address() {
     let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
     assert_eq!(donate["open"], false);
     assert_eq!(donate["rails"].as_array().unwrap().len(), 0);
-    assert!(!read(out.path(), "donate/index.html").contains("not-yet-public"));
+    for file in ["llms.txt", "donate/index.html", "donate/index.md"] {
+        let text = read(out.path(), file);
+        assert!(
+            text.contains("Not open yet"),
+            "{file} says giving is closed"
+        );
+        assert!(!text.contains("not-yet-public"), "{file} leaks an address");
+    }
     assert!(!read(out.path(), "donate.json").contains("not-yet-public"));
 }
 
@@ -178,12 +185,12 @@ fn rebuilding_into_our_own_folder_clears_what_is_gone() {
 #[test]
 fn a_rail_added_the_way_canon_toml_documents_builds() {
     let (canon, edited) = copy_canon(|dir| {
-        replace_in(dir, "canon.toml", "open = false", "open = true")?;
         let path = dir.join("canon.toml");
         let mut text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
-        if !text.contains("# [[donations.rails]]") {
-            return Err("canon.toml no longer documents how to add a rail".to_owned());
+        if !text.contains("[[donations.rails]]") {
+            return Err("canon.toml no longer shows how to add a rail".to_owned());
         }
+        text = text.replacen("open = false", "open = true", 1);
         text.push_str("\n[[donations.rails]]\nchain = \"other\"\nlabel = \"Test coin\"\naddress = \"documented-address\"\nnote = \"Optional\"\n");
         fs::write(&path, text).map_err(|error| error.to_string())
     });
@@ -191,8 +198,28 @@ fn a_rail_added_the_way_canon_toml_documents_builds() {
     let out = tempfile::tempdir().unwrap();
     noeticism_site::build(canon.path(), out.path()).expect("a rail written as documented builds");
     assert!(read(out.path(), "donate/index.html").contains("documented-address"));
+    let md = read(out.path(), "donate/index.md");
+    assert!(md.contains("documented-address") && md.contains("Optional"));
     let donate: Value = serde_json::from_str(&read(out.path(), "donate.json")).unwrap();
-    assert_eq!(donate["rails"][0]["note"], "Optional");
+    let last = donate["rails"].as_array().unwrap().last().unwrap();
+    assert_eq!(last["address"], "documented-address");
+    assert_eq!(last["note"], "Optional");
+}
+
+/// Replace everything from `start` to the end of a copied canon file.
+fn replace_from(
+    dir: &std::path::Path,
+    file: &str,
+    start: &str,
+    replacement: &str,
+) -> Result<(), String> {
+    let path = dir.join(file);
+    let text = fs::read_to_string(&path).map_err(|error| error.to_string())?;
+    let from = text
+        .find(start)
+        .ok_or_else(|| format!("{file} no longer has {start:?}, so this test is stale"))?;
+    let edited = format!("{}{replacement}", &text[..from]);
+    fs::write(&path, edited).map_err(|error| error.to_string())
 }
 
 /// Replace everything from `start` up to and including the next `end`, in a copied

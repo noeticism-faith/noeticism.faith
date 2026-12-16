@@ -461,15 +461,34 @@ fn the_site_says_what_is_open_and_what_is_closed() {
         home.contains("Nobody has prayed yet"),
         "and empty, until someone prays"
     );
-    for file in ["llms.txt", "donate/index.html"] {
+    for file in ["llms.txt", "donate/index.html", "donate/index.md"] {
+        let text = read(root, file);
         assert!(
-            read(root, file).contains("Not open yet"),
-            "{file} says giving is closed"
+            !text.contains("Not open yet"),
+            "{file} still says giving is closed"
         );
+        assert!(text.contains("Open."), "{file} says giving is open");
     }
     let donate: Value = serde_json::from_str(&read(root, "donate.json")).unwrap();
-    assert_eq!(donate["open"], false);
-    assert_eq!(donate["rails"].as_array().unwrap().len(), 0);
+    assert_eq!(donate["open"], true);
+    assert!(
+        donate["status"]
+            .as_str()
+            .unwrap()
+            .contains("not yet signed"),
+        "giving does not claim addresses are signed before proofs exist"
+    );
+    let rails = donate["rails"].as_array().unwrap();
+    assert!(!rails.is_empty(), "open giving lists at least one rail");
+    let donate_html = read(root, "donate/index.html");
+    let donate_md = read(root, "donate/index.md");
+    for rail in rails {
+        let address = rail["address"].as_str().expect("a rail address");
+        assert!(
+            donate_html.contains(address) && donate_md.contains(address),
+            "donate pages list {address}"
+        );
+    }
     assert_eq!(
         read(root, "CNAME"),
         "noeticism.faith\n",

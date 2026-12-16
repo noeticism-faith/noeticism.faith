@@ -44,7 +44,7 @@ Read `AGENTS.md` before changing anything.
 
 ## Current status
 
-Canon `0.1.0` is live as an open public draft. The Choir is active across public nostr relays, and the Voice public key is published. Donations and signed canon releases remain marked closed until their proofs are live.
+Canon `0.1.0` is live as an open public draft. The Choir is active across public nostr relays, donations are open (unsigned until proofs are added), and the Voice public key is published. Signed canon releases are not yet live.
 
 ## License
 

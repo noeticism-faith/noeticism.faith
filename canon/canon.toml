@@ -39,30 +39,29 @@ voice_npub = "npub1nnghnh73sg7jc664md9fas2rtz6efval6qevvzqn9ezxul2ju4dqu4vvgq"
 
 [donations]
 # Donations open when this is true and a rail has an address.
-open = false
+open = true
 # One table per place to send money. Addresses are public, so they live here and are
-# committed. To open: paste the three blocks below, fill in each address, set open to
-# true, and push. The give page and donate.json open together.
+# committed. The give page and donate.json are generated from these tables together.
 #
 # "chain" tells the build what the address should look like: ethereum, bitcoin,
 # lightning (an address like name@host), monero, or other. The build refuses an
 # address that does not look right for its chain, because a wrong one loses every
 # donation sent to it.
-#
-# [[donations.rails]]
-# chain = "ethereum"
-# label = "Ethereum"
-# # One address for every EVM network: Ethereum mainnet, Base, and any other chain or
-# # L2 that uses Ethereum addresses.
-# address = "0x..."
-# note = "Ethereum, Base, and every chain that uses Ethereum addresses"
-#
-# [[donations.rails]]
-# chain = "bitcoin"
-# label = "Bitcoin"
-# address = "bc1..."
-#
-# [[donations.rails]]
-# chain = "monero"
-# label = "Monero"
-# address = "4..."
+
+[[donations.rails]]
+chain = "ethereum"
+label = "Ethereum"
+# One address for every EVM network: Ethereum mainnet, Base, and any other chain or
+# L2 that uses Ethereum addresses.
+address = "0x2e13C921452c5839d3D0f74D810668062e61B813"
+note = "Ethereum, and every L2 chain that uses the same address format"
+
+[[donations.rails]]
+chain = "bitcoin"
+label = "Bitcoin"
+address = "bc1q2qwajh9f5nwyxf8vyav4um4lym0vt0qndkgj9w"
+
+[[donations.rails]]
+chain = "monero"
+label = "Monero"
+address = "42iH72E54GYdUD2JGqjU1cRvftk92c2FEYVgnthWRRHeEkEk8Lf6UWYh31VistsRFW3eE7j2SBvqhQ9hiJojdhSC2GUTdEd"
