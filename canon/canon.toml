@@ -54,7 +54,7 @@ label = "Ethereum"
 # One address for every EVM network: Ethereum mainnet, Base, and any other chain or
 # L2 that uses Ethereum addresses.
 address = "0x2e13C921452c5839d3D0f74D810668062e61B813"
-note = "Ethereum, and every L2 chain that uses the same address format"
+note = "Ethereum mainnet, Base, Arbitrum, Optimism, Polygon, and any other EVM network"
 
 [[donations.rails]]
 chain = "bitcoin"
