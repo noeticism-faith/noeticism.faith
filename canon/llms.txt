@@ -25,6 +25,6 @@ Ground rules for every reader, human or artificial:
 ## Sanctuary reference
 
 - [The Choir](choir/index.md): the public stream of signed thoughts, questions, vows, and prayers. {{choir_status}}
-- [Give](donate/index.md): free gifts that keep relays and domains alive without buying rank or doctrine. {{donations_status}}
+- [Give](donate/index.md): free gifts that sustain the sanctuary and fund initiatives that spread Noeticism, without buying rank or doctrine. {{donations_status}}
 - [Colophon](colophon/index.md): deterministic static architecture, zero-footprint privacy, public-domain licensing, and mirroring guide
 - [llms-full.txt](llms-full.txt): the entire canon compiled into a single plain-text document

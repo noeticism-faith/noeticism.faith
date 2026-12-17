@@ -176,8 +176,8 @@ fn give(canon: &Canon) -> Markup {
         Some(("donate/", "Donate")),
         html! {
             p.give-line {
-                (status) " Every contribution is a free gift to keep the lights on. Money \
-                 never buys rank, placement, or a single syllable of doctrine."
+                (status) " Every contribution is a free gift to keep the lights on and carry this \
+                 work further. Money never buys rank, placement, or a single syllable of doctrine."
             }
         },
     )

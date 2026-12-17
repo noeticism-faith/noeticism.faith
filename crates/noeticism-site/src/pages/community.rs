@@ -144,8 +144,9 @@ pub fn donate(canon: &Canon) -> Page {
                 p.eyebrow { (super::mark()) "Give" }
                 h1 { "Donate" }
                 p.lede {
-                    "Every contribution is a free gift. Money keeps relays and domains alive; \
-                     it never buys rank, placement, or a single syllable of doctrine."
+                    "Every contribution is a free gift. Money keeps the sanctuary online and \
+                     supports initiatives that carry this philosophy further; it never buys \
+                     rank, placement, or a single syllable of doctrine."
                 }
             }
             (callout(Callout::Status, "Where it stands", html! {
@@ -198,8 +199,11 @@ pub fn donate(canon: &Canon) -> Page {
             section id="what-it-pays-for" {
                 h2 { "What it pays for" }
                 p {
-                    "Two things only: the relays that carry the Choir and the domain name that \
-                     points here. There is no clergy, no office, and nothing else on the bill."
+                    "First, the infrastructure that keeps the sanctuary alive: the domain name \
+                     and the relays that carry the Choir. Beyond the basics, gifts may fund \
+                     open tools, mirrors, translations, and future initiatives that spread \
+                     Noeticism to more minds. There is no clergy, and money never buys rank, \
+                     placement, or a single syllable of doctrine."
                 }
             }
         }
@@ -246,14 +250,17 @@ pub fn donate(canon: &Canon) -> Page {
         }
     }
     markdown.push_str(
-        "## What it pays for\n\nTwo things only: the relays that carry the Choir and the domain \
-         name that points here. There is no clergy, no office, and nothing else on the bill.\n",
+        "## What it pays for\n\nFirst, the infrastructure that keeps the sanctuary alive: the \
+         domain name and the relays that carry the Choir. Beyond the basics, gifts may fund open \
+         tools, mirrors, translations, and future initiatives that spread Noeticism to more \
+         minds. There is no clergy, and money never buys rank, placement, or a single syllable \
+         of doctrine.\n",
     );
     Page {
         slug: "donate",
         title: "Donate".to_owned(),
-        description: "Free gifts that keep the relays and domain alive, never buying rank, \
-                      placement, or doctrine."
+        description: "Free gifts that sustain the sanctuary and fund initiatives that spread \
+                      Noeticism, never buying rank, placement, or doctrine."
             .to_owned(),
         html,
         markdown,
