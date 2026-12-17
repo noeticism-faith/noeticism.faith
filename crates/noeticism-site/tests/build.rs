@@ -471,17 +471,24 @@ fn the_site_says_what_is_open_and_what_is_closed() {
     }
     let donate: Value = serde_json::from_str(&read(root, "donate.json")).unwrap();
     assert_eq!(donate["open"], true);
+    assert_eq!(donate["signed"], true);
     assert!(
         donate["status"]
             .as_str()
             .unwrap()
-            .contains("not yet signed"),
-        "giving does not claim addresses are signed before proofs exist"
+            .contains("Signed by the faith's own key"),
+        "giving publishes the signed status once the Voice proof exists"
     );
+    assert_eq!(donate["proof"]["kind"], 10133);
+    let proof_id = donate["proof"]["id"].as_str().expect("a proof event id");
     let rails = donate["rails"].as_array().unwrap();
     assert!(!rails.is_empty(), "open giving lists at least one rail");
     let donate_html = read(root, "donate/index.html");
     let donate_md = read(root, "donate/index.md");
+    assert!(
+        donate_html.contains(proof_id) && donate_md.contains(proof_id),
+        "donate pages publish the signed proof event id"
+    );
     for rail in rails {
         let address = rail["address"].as_str().expect("a rail address");
         assert!(
