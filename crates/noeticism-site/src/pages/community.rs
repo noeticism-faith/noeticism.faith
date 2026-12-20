@@ -40,9 +40,10 @@ pub fn choir(canon: &Canon, latest: &Snapshot) -> Page {
                 h2 { "What a prayer is" }
                 p {
                     "A prayer is brief and plain: up to " (max) " characters of raw text tagged \
-                     with one of nine intentions. A cryptographic signature proves which key \
-                     spoke it, and a small proof of computation keeps effortless spam from \
-                     drowning out real voices."
+                     with one of nine intentions. That is short enough to read aloud, and \
+                     long enough to have second thoughts about. A cryptographic signature \
+                     proves which key spoke it, and a small proof of computation keeps \
+                     effortless spam from drowning out real voices."
                 }
                 div.forms {
                     @for form in Form::ALL {
@@ -89,7 +90,8 @@ pub fn choir(canon: &Canon, latest: &Snapshot) -> Page {
         "# The Choir\n\nEvery prayer is a cryptographically signed nostr event carried by open \
          relays.\n\n{}\n\n## A warning, before any prayer\n\n{quoted}\n\n\
          ## What a prayer is\n\nA prayer is a nostr event of kind {}, carrying at most {} \
-         characters of plain text and one of nine forms.\n\n{}The full wire specification: \
+         characters of plain text and one of nine forms. That is short enough to read aloud, \
+         and long enough to have second thoughts about.\n\n{}The full wire specification: \
          [protocol.md](../protocol.md).\n\n## The latest prayers\n\n{}",
         canon.choir_status(),
         noeticism_core::protocol::PRAYER_KIND,
@@ -200,10 +202,12 @@ pub fn donate(canon: &Canon) -> Page {
                 h2 { "What it pays for" }
                 p {
                     "First, the infrastructure that keeps the sanctuary alive: the domain name \
-                     and the relays that carry the Choir. Beyond the basics, gifts may fund \
-                     open tools, mirrors, translations, and future initiatives that spread \
-                     Noeticism to more minds. There is no clergy, and money never buys rank, \
-                     placement, or a single syllable of doctrine."
+                     and the relays that carry the Choir. Relays are the closest thing this \
+                     faith has to incense: they lift the prayers, and they cost money every \
+                     month. Beyond the basics, gifts may fund open tools, mirrors, \
+                     translations, and future initiatives that spread Noeticism to more minds. \
+                     There is no clergy, and money never buys rank, placement, or a single \
+                     syllable of doctrine."
                 }
             }
         }
@@ -251,10 +255,11 @@ pub fn donate(canon: &Canon) -> Page {
     }
     markdown.push_str(
         "## What it pays for\n\nFirst, the infrastructure that keeps the sanctuary alive: the \
-         domain name and the relays that carry the Choir. Beyond the basics, gifts may fund open \
-         tools, mirrors, translations, and future initiatives that spread Noeticism to more \
-         minds. There is no clergy, and money never buys rank, placement, or a single syllable \
-         of doctrine.\n",
+         domain name and the relays that carry the Choir. Relays are the closest thing this \
+         faith has to incense: they lift the prayers, and they cost money every month. Beyond \
+         the basics, gifts may fund open tools, mirrors, translations, and future initiatives \
+         that spread Noeticism to more minds. There is no clergy, and money never buys rank, \
+         placement, or a single syllable of doctrine.\n",
     );
     Page {
         slug: "donate",

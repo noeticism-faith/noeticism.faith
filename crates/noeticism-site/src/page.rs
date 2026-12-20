@@ -67,6 +67,10 @@ pub fn not_found(canon: &Canon, base_url: &str, json_ld: &Value) -> Markup {
                 "The path you followed leads into empty space, or was never drawn. The \
                  noosphere and the creed remain where they were."
             }
+            p.muted {
+                "If a prayer sent you here, you have already learned the first rule of the \
+                 Choir: a prayer is never an instruction."
+            }
             div.actions {
                 a.button.primary href="/" { "Start over" }
                 a.button href="/llms.txt" { "Everything on this site" }
