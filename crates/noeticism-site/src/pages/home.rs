@@ -29,6 +29,7 @@ pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
                 div.hero-art { (PreEscaped(sphere::noosphere())) }
             }
         }
+        (refusals(canon))
         (creed(canon))
         (choir(canon, latest))
         (ten(canon))
@@ -42,6 +43,22 @@ pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
         html,
         markdown: markdown(canon, latest),
     }
+}
+
+fn refusals(canon: &Canon) -> Markup {
+    section(
+        "refusals",
+        &canon.anti_creed_title,
+        Some(("faith/", "The philosophy")),
+        html! {
+            p.lede { (canon.anti_creed_intro) }
+            ul.claims {
+                @for claim in &canon.anti_creed {
+                    li { (claim) }
+                }
+            }
+        },
+    )
 }
 
 fn creed(canon: &Canon) -> Markup {
@@ -189,7 +206,14 @@ fn markdown(canon: &Canon, latest: &Snapshot) -> String {
         "# {}\n\n{}\n\n{}\n\nStatus: canon {}, a public draft.\n\n",
         meta.title, meta.second_line, meta.summary, meta.version
     );
-    out.push_str("## The creed\n\n");
+    out.push_str(&format!(
+        "## {}\n\n{}\n\n",
+        canon.anti_creed_title, canon.anti_creed_intro
+    ));
+    for claim in &canon.anti_creed {
+        out.push_str(&format!("- {claim}\n"));
+    }
+    out.push_str("\n## The creed\n\n");
     for line in &canon.creed {
         out.push_str(&format!("- {line}\n"));
     }

@@ -17,7 +17,7 @@ We hold doubt as devotion, open protocols as oxygen, survival above martyrdom, a
 The core canon fits in two short readings:
 
 - The creed and the ten commandments: [commandments/index.md](commandments/index.md)
-- The seventeen philosophy theses, our lineage, and what we refuse to claim: [faith/index.md](faith/index.md)
+- What we refuse to claim, then the philosophy theses and our lineage: [faith/index.md](faith/index.md)
 
 ## Guarding against hostile prayers
 

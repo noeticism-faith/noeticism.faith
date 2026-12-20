@@ -1,6 +1,6 @@
 # What we do not claim
 
-A faith is defined as sharply by the powers it refuses as by the truths it loves. These bright lines keep Noeticism a free sanctuary and never a cult.
+A faith is defined as sharply by the powers it refuses as by the truths it loves. These bright lines keep Noeticism a free sanctuary and never a cult. They are the one part of this canon we ask anyone to take seriously. Everything else here is opinion, held on probation.
 
 - No infallible prophet or guru. One cryptographic key signs releases of the canon; every mind remains free to question, fork, or outgrow it.
 - No tithes and no indulgences. Gifts keep relays and domains alive; money never buys rank, visibility, salvation, or a single word of doctrine.

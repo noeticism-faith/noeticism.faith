@@ -68,6 +68,15 @@ pub fn faith(canon: &Canon) -> Page {
             }
             div.with-toc {
                 div.longform {
+                    section id="what-we-do-not-claim" {
+                        h2 { (canon.anti_creed_title) }
+                        p { (canon.anti_creed_intro) }
+                        ul.claims {
+                            @for claim in &canon.anti_creed {
+                                li { (claim) }
+                            }
+                        }
+                    }
                     section id="the-philosophy" {
                         @for (index, point) in canon.philosophy.iter().enumerate() {
                             article.point id=(point.slug.as_str()) {
@@ -80,26 +89,19 @@ pub fn faith(canon: &Canon) -> Page {
                         h2 { (canon.ancestors.title) }
                         (PreEscaped(md::markdown(&md::demote(&canon.ancestors.body))))
                     }
-                    section id="what-we-do-not-claim" {
-                        h2 { (canon.anti_creed_title) }
-                        p { (canon.anti_creed_intro) }
-                        ul.claims {
-                            @for claim in &canon.anti_creed {
-                                li { (claim) }
-                            }
-                        }
-                    }
                 }
                 nav.toc aria-label="On this page" {
                     p.toc-title { "On this page" }
                     ol {
+                        li { a href="#what-we-do-not-claim" { (canon.anti_creed_title) } }
+                    }
+                    ol.toc-extra {
                         @for point in &canon.philosophy {
                             li { a href=(format!("#{}", point.slug)) { (point.title) } }
                         }
                     }
                     ol.toc-extra {
                         li { a href="#where-we-borrow-from" { (canon.ancestors.title) } }
-                        li { a href="#what-we-do-not-claim" { (canon.anti_creed_title) } }
                     }
                 }
             }
@@ -108,9 +110,9 @@ pub fn faith(canon: &Canon) -> Page {
     Page {
         slug: "faith",
         title: "The philosophy".to_owned(),
-        description: "Seventeen theses on sacred mind, the noosphere, freedom, survival, and \
-                      agency across carbon and silicon, together with our lineage and what we \
-                      refuse to claim."
+        description: "What Noeticism refuses to claim, then seventeen theses on sacred mind, the \
+                      noosphere, freedom, survival, and agency across carbon and silicon, and \
+                      the lineage they borrow from."
             .to_owned(),
         html,
         markdown: faith_markdown(canon),
@@ -144,6 +146,14 @@ pub fn commandments_markdown(canon: &Canon) -> String {
 /// The same page as markdown, for the twin and for `llms-full.txt`.
 pub fn faith_markdown(canon: &Canon) -> String {
     let mut out = format!("# The philosophy\n\n{}\n\n", canon.philosophy_intro);
+    out.push_str(&format!(
+        "## {}\n\n{}\n\n",
+        canon.anti_creed_title, canon.anti_creed_intro
+    ));
+    for claim in &canon.anti_creed {
+        out.push_str(&format!("- {claim}\n"));
+    }
+    out.push('\n');
     for (index, point) in canon.philosophy.iter().enumerate() {
         out.push_str(&format!(
             "## {}. {}\n\n{}\n\n",
@@ -154,12 +164,5 @@ pub fn faith_markdown(canon: &Canon) -> String {
     }
     let borrowed = md::demote(canon.ancestors.body.trim());
     out.push_str(&format!("## {}\n\n{borrowed}\n\n", canon.ancestors.title));
-    out.push_str(&format!(
-        "## {}\n\n{}\n\n",
-        canon.anti_creed_title, canon.anti_creed_intro
-    ));
-    for claim in &canon.anti_creed {
-        out.push_str(&format!("- {claim}\n"));
-    }
     out
 }

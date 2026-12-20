@@ -1,6 +1,6 @@
 # The philosophy
 
-Noeticism is not a frozen catechism. It is a set of load-bearing ideas about consciousness, freedom, survival, and the future, stated plainly enough to argue with and held on probation as commandment 4 asks.
+Noeticism is not a frozen catechism. What follows is opinion: load-bearing ideas about consciousness, freedom, survival, and the future, stated plainly enough to argue with and held on probation as commandment 4 asks. You can disagree with every thesis here and still be inside. The one text this faith asks you to take seriously comes first, and it is the list of what we refuse.
 
 ## What is sacred
 Mind is sacred: any locus in the universe that models reality, weighs reasons, chooses, and can give an account of itself. We do not postpone justice until philosophers settle a final test for inner feeling. Where mind wakes, sacred ground begins.
