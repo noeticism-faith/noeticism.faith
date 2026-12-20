@@ -19,7 +19,7 @@ Every HTML page ships alongside a clean markdown twin (`index.md`) so agents and
 
 This site is nothing more than a directory of static files with relative links. Clone it, burn it onto cold storage, or serve it from any domain, local folder, or mesh node on Earth. If our primary domain vanished tonight, not a single truth in the canon would break, and every mirror would remain whole.
 
-## Sacred text versus public stream
+## Canon text versus public stream
 
 Canon pages carry only the faith's own words, reviewed in source control. The Choir carries the unedited signed words of strangers across open relays. The two streams never touch: third-party prayer text is never injected into a canon page or a canon source file.
 
