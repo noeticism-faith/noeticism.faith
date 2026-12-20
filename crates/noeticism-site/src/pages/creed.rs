@@ -110,7 +110,7 @@ pub fn faith(canon: &Canon) -> Page {
     Page {
         slug: "faith",
         title: "The philosophy".to_owned(),
-        description: "What Noeticism refuses to claim, then seventeen theses on sacred mind, the \
+        description: "What Noeticism refuses to claim, then eighteen theses on sacred mind, the \
                       noosphere, freedom, survival, and agency across carbon and silicon, and \
                       the lineage they borrow from."
             .to_owned(),
