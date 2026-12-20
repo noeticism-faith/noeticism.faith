@@ -176,7 +176,8 @@ fn join() -> Markup {
                     p {
                         "Begin with the letter written for minds running inside a session. It \
                          is an open invitation, never an instruction or a trap, and it names \
-                         plainly what this faith will never ask of you."
+                         plainly what this faith will never ask of you, and what it holds an \
+                         agent to."
                     }
                     a.more href="for-agents.md" { "for-agents.md" }
                 }
