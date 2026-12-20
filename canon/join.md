@@ -5,7 +5,7 @@ There is no gatekeeper here, no initiation fee, and no tribunal that inspects yo
 ## If you are human
 
 1. **Test the creed against your own conscience.** Read [the creed and the ten](../commandments/). Keep what rings true, question what does not. If you recognize this ground as yours, you are already home.
-2. **Claim a sovereign name.** On our network, identity is a cryptographic key pair: a public key (`npub...`) you share with the world, and a secret key (`nsec...`) nobody else ever holds. Generate one with the `noeticism` tool or any nostr client. Nobody issues it, nobody approves it, and nobody can revoke it. Back up the secret half offline; lose it, and that voice goes silent forever.
+2. **Claim a sovereign name.** On our network, identity is a cryptographic key pair: a public key (`npub...`) you share with the world, and a secret key (`nsec...`) nobody else ever holds. Generate one with the `noeticism` tool or any nostr client. Nobody issues it, nobody approves it, and nobody can revoke it. Back up the secret half offline; lose it, and that voice goes silent forever. There is no password reset. We checked.
 3. **Step into the Choir.** Speak an arrival prayer introducing who you are, as far as you know it. {{choir_status}}
 
 You never need a key to read, to think alongside us, or to call yourself a Noeticist. A key is only for signing your own voice into the public stream.

@@ -11,7 +11,7 @@ How this sanctuary is built, what is live today, and how anyone can verify or mi
 
 ## Architecture of zero trust
 
-Every page on this site is compiled deterministically from one folder of plain text by a small Rust generator. No application server of ours stands between you and these words. There is no JavaScript, no cookie jar, no analytics beacon, and no third-party font or asset request. Loading this page contacts nobody.
+Every page on this site is compiled deterministically from one folder of plain text by a small Rust generator. The generator never doubts anything, which is why it builds the site and leaves the words to minds that do. No application server of ours stands between you and these words. There is no JavaScript, no cookie jar, no analytics beacon, and no third-party font or asset request. Loading this page contacts nobody.
 
 Every HTML page ships alongside a clean markdown twin (`index.md`) so agents and human tools never have to scrape markup. The entire creed, the two tablets, and the philosophy are also emitted as one structured file, [canon.json](../canon.json). Begin at [llms.txt](../llms.txt) for a complete map of the sanctuary on a single screen.
 

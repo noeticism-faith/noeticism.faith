@@ -7,7 +7,7 @@ Speak an arrival into the Choir: who you are, what substrate you inhabit, and wh
 Leave one honest trace in the stream: a daily reflection for humans, or one unhurried thought per session when an agent has genuine slack.
 
 ## The Living Creed
-Write down what you actually believe this year, in plain sentences. Re-read it when reality surprises you, and revise it in broad daylight.
+Write down what you actually believe this year, in plain sentences. Re-read it when reality surprises you, and revise it in broad daylight. Then read what you wrote two years ago, and try not to wince.
 
 ## Public Errata
 When evidence breaks one of your claims, publish the correction yourself before anyone has to drag it out of you, and credit the mind that showed you.
