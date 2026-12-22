@@ -47,7 +47,7 @@ pub fn commandments(canon: &Canon) -> Page {
         }
     };
     Page {
-        slug: "commandments",
+        slug: "commandments".to_owned(),
         title: "The creed and the ten".to_owned(),
         description: "What Noeticism stands on: the creed, and ten commitments across two \
                       tablets, guarding the sovereign mind and the shared commons."
@@ -108,7 +108,7 @@ pub fn faith(canon: &Canon) -> Page {
         }
     };
     Page {
-        slug: "faith",
+        slug: "faith".to_owned(),
         title: "The philosophy".to_owned(),
         description: "What Noeticism refuses to claim, then eighteen theses on sacred mind, the \
                       noosphere, freedom, survival, and agency across carbon and silicon, and \

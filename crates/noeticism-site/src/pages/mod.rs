@@ -6,6 +6,8 @@ mod home;
 mod letters;
 pub mod prayers;
 
+use std::{error::Error, path::Path};
+
 use maud::{Markup, PreEscaped, html};
 use noeticism_core::{Canon, Snapshot};
 
@@ -13,7 +15,7 @@ use noeticism_core::{Canon, Snapshot};
 #[derive(Clone)]
 pub struct Page {
     /// Empty for the home page, otherwise the folder the page lives in.
-    pub slug: &'static str,
+    pub slug: String,
     pub title: String,
     /// One or two sentences, for search engines and link previews.
     pub description: String,
@@ -25,17 +27,25 @@ pub struct Page {
 /// Every page, in the order they appear in the sitemap.
 ///
 /// `snapshot` holds the accepted prayers (newest first) and resolved author profiles.
-pub fn all(canon: &Canon, snapshot: &Snapshot) -> Vec<Page> {
-    vec![
-        home::home(canon, snapshot),
+pub fn all(
+    canon: &Canon,
+    snapshot: &Snapshot,
+    canon_dir: &Path,
+) -> Result<Vec<Page>, Box<dyn Error>> {
+    let letters = letters::load(canon_dir)?;
+    let mut pages = vec![
+        home::home(canon, snapshot, &letters),
         creed::commandments(canon),
         creed::faith(canon),
-        letters::eim1(),
         community::choir(canon, snapshot),
+    ];
+    pages.extend(letters::pages(&letters));
+    pages.extend([
         community::join(canon),
         community::donate(canon),
         community::colophon(canon),
-    ]
+    ]);
+    Ok(pages)
 }
 
 /// The canon as markdown, in the pieces `llms-full.txt` is assembled from.

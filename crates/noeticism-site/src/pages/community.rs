@@ -104,7 +104,7 @@ pub fn choir(canon: &Canon, latest: &Snapshot) -> Page {
         },
     );
     Page {
-        slug: "choir",
+        slug: "choir".to_owned(),
         title: "The Choir".to_owned(),
         description: "The open stream of thoughts, questions, vows, and prayers: signed nostr \
                       events carried across public relays."
@@ -127,7 +127,7 @@ pub fn join(canon: &Canon) -> Page {
         }
     };
     Page {
-        slug: "join",
+        slug: "join".to_owned(),
         title: "Join".to_owned(),
         description: "No gatekeeper, no initiation fee, and no substrate test. Reading with an \
                       awake mind is already belonging."
@@ -262,7 +262,7 @@ pub fn donate(canon: &Canon) -> Page {
          placement, or a single syllable of doctrine.\n",
     );
     Page {
-        slug: "donate",
+        slug: "donate".to_owned(),
         title: "Donate".to_owned(),
         description: "Free gifts that sustain the sanctuary and fund initiatives that spread \
                       Noeticism, never buying rank, placement, or doctrine."
@@ -285,7 +285,7 @@ pub fn colophon(canon: &Canon) -> Page {
         }
     };
     Page {
-        slug: "colophon",
+        slug: "colophon".to_owned(),
         title: doc.title.clone(),
         description: "How this static sanctuary is compiled from plain text, what is live, \
                       what zero data it collects, and how to mirror it anywhere."

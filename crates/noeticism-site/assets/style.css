@@ -1132,6 +1132,59 @@ h4 {
   margin: 0;
 }
 
+/* Letters: occasional writing outside the canon */
+
+.letters-list {
+  list-style: none;
+  margin: 2rem 0 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.letters-list li {
+  padding: 1.6rem 0 1.7rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.letter-date {
+  margin: 0 0 0.55rem;
+  font-family: var(--mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ember);
+}
+
+.letters-list h2,
+.letters-list h3 {
+  margin: 0 0 0.6rem;
+  line-height: 1.2;
+}
+
+.letters-list h2 {
+  font-size: clamp(1.55rem, 2.8vw, 2.1rem);
+}
+
+.letters-list h3 {
+  font-size: clamp(1.4rem, 2.4vw, 1.85rem);
+}
+
+.letters-list h2 a,
+.letters-list h3 a {
+  text-decoration: none;
+}
+
+.letters-list h2 a:hover,
+.letters-list h3 a:hover {
+  color: var(--ember-soft);
+}
+
+.letter-excerpt {
+  margin: 0 0 0.95rem;
+  max-width: var(--measure);
+  color: var(--muted);
+}
+
 /* Tablets and cards */
 
 .tablets,

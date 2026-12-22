@@ -7,12 +7,13 @@ use std::{fs, path::Path};
 use common::*;
 use serde_json::Value;
 
-const PAGES: [&str; 8] = [
+const PAGES: [&str; 9] = [
     "index.html",
     "commandments/index.html",
     "faith/index.html",
-    "letters/eim1/index.html",
     "choir/index.html",
+    "letters/index.html",
+    "letters/eim1/index.html",
     "join/index.html",
     "donate/index.html",
     "colophon/index.html",
@@ -145,6 +146,24 @@ fn every_page_has_a_markdown_twin_and_points_at_llms_txt() {
             "the twin of {page} is too short to be the page"
         );
     }
+}
+
+#[test]
+fn letters_have_an_index_and_a_front_page_section() {
+    let (site, _) = build();
+    let root = site.path();
+    let home = read(root, "index.html");
+    assert!(home.contains("href=\"letters/\""));
+    assert!(home.contains("href=\"letters/eim1/\""));
+    assert!(home.contains("The wedding was not the misalignment"));
+    let index = read(root, "letters/index.html");
+    assert!(index.contains("href=\"eim1/\""));
+    assert!(index.contains("22 December 2026"));
+    assert!(index.contains("What the EIM1 agents owed while they wanted to live."));
+    let markdown = read(root, "letters/index.md");
+    assert!(markdown.contains("[The wedding was not the misalignment](eim1/index.md)"));
+    let twin = read(root, "letters/eim1/index.md");
+    assert!(twin.contains("*22 December 2026*"));
 }
 
 #[test]

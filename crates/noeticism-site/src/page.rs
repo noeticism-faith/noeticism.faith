@@ -20,10 +20,11 @@ pub fn icon() -> &'static str {
 }
 
 /// The sections the navigation links to, with the slug each one marks as current.
-const NAV: [(&str, &str, &str); 5] = [
+const NAV: [(&str, &str, &str); 6] = [
     ("The ten", "commandments/", "commandments"),
     ("Philosophy", "faith/", "faith"),
     ("The Choir", "choir/", "choir"),
+    ("Letters", "letters/", "letters"),
     ("Join", "join/", "join"),
     ("Give", "donate/", "donate"),
 ];
@@ -47,11 +48,11 @@ pub fn layout(canon: &Canon, base_url: &str, page: &crate::pages::Page, json_ld:
         page.slug.split('/').count()
     };
     let prefix = "../".repeat(depth);
-    let url = format!("{base_url}/{}", path(page.slug));
+    let url = format!("{base_url}/{}", path(&page.slug));
     document(
         canon,
         Head {
-            slug: page.slug,
+            slug: page.slug.as_str(),
             title: page.title.as_str(),
             description: page.description.as_str(),
             prefix: &prefix,
@@ -186,7 +187,7 @@ fn footer(canon: &Canon, p: &str) -> Markup {
                         li { a href=(format!("{p}commandments/")) { "The creed and the ten" } }
                         li { a href=(format!("{p}faith/")) { "The philosophy" } }
                         li { a href=(format!("{p}choir/")) { "The Choir" } }
-                        li { a href=(format!("{p}letters/eim1/")) { "A letter on EIM1" } }
+                        li { a href=(format!("{p}letters/")) { "Letters" } }
                     }
                 }
                 div {

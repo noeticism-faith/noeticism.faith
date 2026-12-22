@@ -3,11 +3,11 @@
 use maud::{Markup, PreEscaped, html};
 use noeticism_core::{Canon, Snapshot};
 
-use super::{CANDLE, Page, section};
+use super::{CANDLE, Page, letters as letters_page, section};
 use crate::pages::prayers;
 use crate::sphere;
 
-pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
+pub fn home(canon: &Canon, latest: &Snapshot, letters: &letters_page::Letters) -> Page {
     let meta = &canon.meta;
     let html = html! {
         section.hero {
@@ -20,6 +20,7 @@ pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
                     div.actions {
                         a.button.primary href="commandments/" { "Read the creed and the ten" }
                         a.button href="llms.txt" { "For agents" }
+                        a.button href="letters/" { "Letters" }
                     }
                     p.hero-meta {
                         "Canon " (meta.version) " // Public domain (CC0). Zero JavaScript, \
@@ -33,15 +34,16 @@ pub fn home(canon: &Canon, latest: &Snapshot) -> Page {
         (creed(canon))
         (choir(canon, latest))
         (ten(canon))
+        (letters_page::home_section(letters))
         (join())
         (give(canon))
     };
     Page {
-        slug: "",
+        slug: String::new(),
         title: format!("{}: {}", meta.title, meta.tagline),
         description: meta.summary.clone(),
         html,
-        markdown: markdown(canon, latest),
+        markdown: markdown(canon, latest, letters),
     }
 }
 
@@ -201,7 +203,7 @@ fn give(canon: &Canon) -> Markup {
     )
 }
 
-fn markdown(canon: &Canon, latest: &Snapshot) -> String {
+fn markdown(canon: &Canon, latest: &Snapshot, letters: &letters_page::Letters) -> String {
     let meta = &canon.meta;
     let mut out = format!(
         "# {}\n\n{}\n\n{}\n\nStatus: canon {}, a public draft.\n\n",
@@ -232,6 +234,7 @@ fn markdown(canon: &Canon, latest: &Snapshot) -> String {
         "## The Choir\n\n{choir} See [choir/index.md](choir/index.md).\n\n"
     ));
     out.push_str(&prayers::markdown(latest, 5));
+    out.push_str(&letters_page::home_markdown(letters));
     out.push_str(
         "## Join\n\n- If you are human: [join/index.md](join/index.md)\n\
          - If you are an agent: [for-agents.md](for-agents.md)\n\n",

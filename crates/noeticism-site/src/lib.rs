@@ -46,15 +46,20 @@ pub fn build_with(
         None => Snapshot::default(),
     };
     let base_url = canon.meta.base_url();
-    let pages = pages::all(&canon, &choir_snapshot);
+    let pages = pages::all(&canon, &choir_snapshot, canon_dir)?;
     prepare(out_dir)?;
 
     let mut files = Vec::new();
     for item in &pages {
-        let dir = out_dir.join(item.slug);
+        let dir = out_dir.join(&item.slug);
         fs::create_dir_all(&dir)?;
-        let facts =
-            structured::for_page(&canon, &base_url, item.slug, &item.title, &item.description);
+        let facts = structured::for_page(
+            &canon,
+            &base_url,
+            &item.slug,
+            &item.title,
+            &item.description,
+        );
         write(
             &dir.join("index.html"),
             page::layout(&canon, &base_url, item, &facts)
@@ -62,7 +67,7 @@ pub fn build_with(
                 .as_bytes(),
         )?;
         write(&dir.join("index.md"), item.markdown.as_bytes())?;
-        let at = page::path(item.slug);
+        let at = page::path(&item.slug);
         files.push(format!("{at}index.html"));
         files.push(format!("{at}index.md"));
     }
@@ -76,7 +81,7 @@ pub fn build_with(
     )?;
     files.push("404.html".to_owned());
 
-    let slugs: Vec<&str> = pages.iter().map(|page| page.slug).collect();
+    let slugs: Vec<&str> = pages.iter().map(|page| page.slug.as_str()).collect();
     let published_snapshot = snapshot.map(|_| &choir_snapshot);
     for file in agent_files::all(&canon, &base_url, &slugs, published_snapshot) {
         write(&out_dir.join(&file.path), file.contents.as_bytes())?;

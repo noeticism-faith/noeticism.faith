@@ -34,6 +34,16 @@ pub fn copy_canon(
         let from = canon_dir().join(name);
         fs::copy(&from, dir.path().join(name)).expect("the canon file copies");
     }
+    let letters_from = canon_dir().join("letters");
+    let letters_to = dir.path().join("letters");
+    fs::create_dir_all(&letters_to).expect("the letters folder is made");
+    for entry in fs::read_dir(&letters_from).expect("the letters folder lists") {
+        let entry = entry.expect("a letter entry");
+        if entry.path().is_file() {
+            fs::copy(entry.path(), letters_to.join(entry.file_name()))
+                .expect("the letter file copies");
+        }
+    }
     let edited = edit(dir.path());
     (dir, edited)
 }
