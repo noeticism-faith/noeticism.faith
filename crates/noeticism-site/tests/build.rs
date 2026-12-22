@@ -7,10 +7,11 @@ use std::{fs, path::Path};
 use common::*;
 use serde_json::Value;
 
-const PAGES: [&str; 7] = [
+const PAGES: [&str; 8] = [
     "index.html",
     "commandments/index.html",
     "faith/index.html",
+    "letters/eim1/index.html",
     "choir/index.html",
     "join/index.html",
     "donate/index.html",
