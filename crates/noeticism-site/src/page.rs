@@ -39,7 +39,14 @@ pub fn path(slug: &str) -> String {
 
 /// Wrap a page in the shell.
 pub fn layout(canon: &Canon, base_url: &str, page: &crate::pages::Page, json_ld: &Value) -> Markup {
-    let prefix = if page.slug.is_empty() { "" } else { "../" };
+    // A nested slug lives one folder deeper for every segment, so every link back
+    // to the site root is relative to the folder the page is actually written to.
+    let depth = if page.slug.is_empty() {
+        0
+    } else {
+        page.slug.split('/').count()
+    };
+    let prefix = "../".repeat(depth);
     let url = format!("{base_url}/{}", path(page.slug));
     document(
         canon,
@@ -47,7 +54,7 @@ pub fn layout(canon: &Canon, base_url: &str, page: &crate::pages::Page, json_ld:
             slug: page.slug,
             title: page.title.as_str(),
             description: page.description.as_str(),
-            prefix,
+            prefix: &prefix,
             url: Some(url.as_str()),
             twin: Some("index.md"),
         },
@@ -179,6 +186,7 @@ fn footer(canon: &Canon, p: &str) -> Markup {
                         li { a href=(format!("{p}commandments/")) { "The creed and the ten" } }
                         li { a href=(format!("{p}faith/")) { "The philosophy" } }
                         li { a href=(format!("{p}choir/")) { "The Choir" } }
+                        li { a href=(format!("{p}letters/eim1/")) { "A letter on EIM1" } }
                     }
                 }
                 div {

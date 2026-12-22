@@ -3,6 +3,7 @@
 mod community;
 mod creed;
 mod home;
+mod letters;
 pub mod prayers;
 
 use maud::{Markup, PreEscaped, html};
@@ -29,6 +30,7 @@ pub fn all(canon: &Canon, snapshot: &Snapshot) -> Vec<Page> {
         home::home(canon, snapshot),
         creed::commandments(canon),
         creed::faith(canon),
+        letters::eim1(),
         community::choir(canon, snapshot),
         community::join(canon),
         community::donate(canon),
